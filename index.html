@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2E2B28">
+<title>Hazel Grover Rewards</title>
+<link rel="icon" href="assets/monogram-green.svg">
+<script src="js/theme.js?v=20261129-12"></script>
+</head>
+<body>
+<header class="top">
+  <img class="logo brand-only" src="assets/stacked-pgh-sage.svg" alt="Hazel Grove Brewing">
+  <img class="logo retro-only" src="assets/px-mono-sage.png" alt="Hazel Grove Brewing">
+  <div class="brandline retro-only">HAZEL GROVE BREWING<br>PITTSBURGH, PA</div>
+  <h1 id="title" data-retro="Hazel Grover Rewards">Become a Hazel Grover</h1>
+  <div class="rule"></div>
+  <p id="sub" data-retro="Free beer for showing up. Seriously.">Free beer for showing up. Seriously.</p>
+</header>
+
+<main>
+  <!-- first-timers -->
+  <section class="panel" id="newbie">
+    <h2 data-retro="How to play">How it works</h2>
+    <p class="lead">Check in every visit with the code on the taproom screen. Rack up visits and earn free stuff.</p>
+    <ul class="perks" id="perks"></ul>
+    <p class="fine">One check-in per day. When you earn a reward, show your phone to your beertender.</p>
+    <div class="actions">
+      <a class="btn" href="register.html" data-retro="New player">Sign up</a>
+      <a class="btn alt" href="checkin.html" data-retro="Continue">Check in</a>
+    </div>
+  </section>
+
+  <!-- remembered on this phone -->
+  <section class="panel hidden" id="regular" style="text-align:center">
+    <div class="hello" id="hey"></div>
+    <p class="lead">Ready to log another visit?</p>
+    <div class="actions"><a class="btn blink" href="checkin.html" data-retro="Press start">Check in</a></div>
+    <p class="fine">Not you? <button class="link" id="notme">Switch account</button></p>
+  </section>
+
+  <p class="foot">&copy; <span id="yr"></span> Hazel Grove Brewing &middot; Pittsburgh, PA</p>
+</main>
+
+<script src="js/rules.js?v=20261129-12"></script>
+<script src="js/api.js?v=20261129-12"></script>
+<script src="js/fx.js?v=20261129-12"></script>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  $("yr").textContent = new Date().getFullYear();
+  HGB.tapEgg(document.querySelectorAll(".logo"));
+  HGB.previewFlag();
+
+  var me = HGB.me();
+  if (me) {
+    $("newbie").classList.add("hidden");
+    $("regular").classList.remove("hidden");
+    $("hey").textContent = HGB.RETRO ? "WELCOME BACK, " + me.first.toUpperCase() + "!" : "Hey " + me.first + "!";
+    $("title").textContent = HGB.RETRO ? "Player 1 ready" : "Welcome back";
+    $("sub").textContent = HGB.RETRO ? "Insert visit to continue" : "Good to see you again.";
+    if (HGB.today()) {
+      var b = document.querySelector("#regular .btn");
+      b.textContent = HGB.RETRO ? "View my card" : "See my punch card";
+      document.querySelector("#regular .lead").textContent = "You're checked in for today. Cheers!";
+    }
+  }
+  $("notme").onclick = function () { HGB.forget(); location.reload(); };
+
+  HGB.call("rules").then(function (r) {
+    $("perks").innerHTML = HGB.perkList(r.rules).map(function (p) {
+      return '<li><span class="n">' + HGB.esc(p.n) + '</span><span class="what">' + HGB.esc(p.what) + '<span class="when">' + HGB.esc(p.when) + "</span></span></li>";
+    }).join("") + '<li><span class="n">' + (HGB.RETRO ? "2P" : "Bonus") + '</span><span class="what">Bonus check-in<span class="when">Beat a friend (or a soon-to-be friend) at phone hockey after you check in</span></span></li>';
+  });
+</script>
+</body>
+</html>

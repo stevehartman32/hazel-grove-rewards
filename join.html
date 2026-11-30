@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0D0C0B">
+<title>Join the Game · Hazel Grover Rewards</title>
+<link rel="icon" href="assets/monogram-green.svg">
+<script src="js/theme.js?v=20261129-12"></script>
+<link rel="stylesheet" href="css/hockey.css?v=20261129-12">
+</head>
+<body>
+<header class="top">
+  <img class="logo brand-only" src="assets/stacked-pgh-sage.svg" alt="Hazel Grove Brewing">
+  <img class="logo retro-only" src="assets/px-mono-red.png" alt="Hazel Grove Brewing">
+  <h1 id="title" data-retro="Player 2 wanted">Join the game</h1>
+  <div class="rule"></div>
+  <p id="sub">Phone hockey for a bonus check-in.</p>
+</header>
+
+<main>
+  <!-- one panel at a time -->
+  <section class="panel punch hidden" id="msgView">
+    <div class="visit" id="msgKicker"></div>
+    <div class="cheers" id="msgTitle"></div>
+    <p class="lead" id="msgText"></p>
+    <div class="actions" id="msgActions"></div>
+  </section>
+
+  <!-- not recognized on this phone -->
+  <section class="panel hidden" id="whoView">
+    <h2 data-retro="Select player">Who's playing?</h2>
+    <p class="lead" id="whoLead">Enter the phone number on your Hazel Grover account.</p>
+    <div class="field">
+      <label for="phone">Phone number</label>
+      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="412-555-0123">
+    </div>
+    <div class="error" id="whoErr"></div>
+    <div class="actions"><button class="btn" id="whoGo" type="button" data-retro="Join game">Join the game</button></div>
+    <p class="fine">New here? <a class="link" id="whoSignup" href="register.html">Sign up free</a>. It takes 30 seconds.</p>
+  </section>
+
+  <!-- member, but hasn't checked in today -->
+  <section class="panel hidden" id="checkView">
+    <h2 id="checkTitle"></h2>
+    <p class="lead">Punch in today's code from the taproom screen and you're in the game.</p>
+    <div class="field">
+      <label for="code">Check-in code</label>
+      <div class="code" id="codeWrap">
+        <input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" aria-label="4-digit check-in code">
+        <div class="boxes"><div class="box"></div><div class="box"></div><div class="box"></div><div class="box"></div></div>
+      </div>
+      <small class="marquee"><span>It's on the screen by the register and changes every few minutes.</span></small>
+    </div>
+    <div class="error" id="checkErr"></div>
+    <div class="actions"><button class="btn" id="checkGo" type="button" data-retro="Check in + play">Check in and play</button></div>
+  </section>
+
+  <!-- joined: waiting for the game to finish on player 1's phone -->
+  <section class="panel punch hidden" id="inView">
+    <div class="visit" data-retro="Player 2 ready">You're in!</div>
+    <div class="vs-row">
+      <div class="vs-p p1"><img src="assets/px-mono-sage.png" alt=""><span id="inP1"></span></div>
+      <div class="vs-x">VS</div>
+      <div class="vs-p p2"><img src="assets/px-mono-red.png" alt=""><span id="inP2"></span></div>
+    </div>
+    <p class="lead" id="inLead"></p>
+    <div class="note hidden" id="inReward"></div>
+    <div class="note hidden" id="inNote"><b>Bonus already scored today</b>You've had today's bonus, but glory is unlimited. Play anyway!</div>
+    <div class="waiting">Game in progress<span class="dots"></span></div>
+  </section>
+
+  <p class="foot">&copy; <span id="yr"></span> Hazel Grove Brewing &middot; Pittsburgh, PA</p>
+</main>
+
+<script src="js/rules.js?v=20261129-12"></script>
+<script src="js/api.js?v=20261129-12"></script>
+<script src="js/fx.js?v=20261129-12"></script>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var token = new URLSearchParams(location.search).get("t"), R = HGB.RETRO, me = HGB.me(), poll = null, host = "";
+  $("yr").textContent = new Date().getFullYear();
+  HGB.previewFlag();
+  var VIEWS = ["msgView", "whoView", "checkView", "inView"];
+  function only(id) { VIEWS.forEach(function (v) { $(v).classList.toggle("hidden", v !== id); }); HGB.retroText($(id)); scrollTo(0, 0); }
+  function message(kicker, title, text, buttons) {
+    $("msgKicker").textContent = kicker; $("msgTitle").textContent = title; $("msgText").textContent = text;
+    $("msgActions").innerHTML = (buttons || []).map(function (b, i) {
+      return '<a class="btn' + (i ? " alt" : "") + '" href="' + b[1] + '">' + HGB.esc(b[0]) + "</a>";
+    }).join("");
+    only("msgView");
+  }
+  function fmtPhone(e) {
+    var v = HGB.digits(e.target.value).slice(0, 10);
+    e.target.value = v.length > 6 ? v.slice(0, 3) + "-" + v.slice(3, 6) + "-" + v.slice(6) : v.length > 3 ? v.slice(0, 3) + "-" + v.slice(3) : v;
+  }
+  $("phone").addEventListener("input", fmtPhone);
+  var signupUrl = "register.html?join=" + encodeURIComponent(token || "");
+  $("whoSignup").href = signupUrl;
+
+  /* ---------- try to join; every "no" gets a friendly way forward ---------- */
+  function join(phone) {
+    HGB.call("joinGame", { token: token, phone: phone }).then(function (r) {
+      if (r.ok) { HGB.remember(r.member); me = HGB.me(); host = r.host; return waiting(r.bonusUsed); }
+      switch (r.error) {
+        case "unknown":
+          return message(R ? "A new challenger!" : "New challenger", R ? "Welcome, player 2!" : "Let's get you in the game",
+            "You need a free Hazel Grover account to take on " + (r.host || "Player 1") + ". Sign up, check in with the taproom code, and you're right back here ready to play.",
+            [["Sign up and play", signupUrl], ["I already have an account", "join.html?t=" + encodeURIComponent(token) + "&who=1"]]);
+        case "not-checked-in":
+          HGB.remember({ phone: HGB.digits(phone), first: r.first }); me = HGB.me();
+          $("checkTitle").textContent = R ? "Almost there, " + r.first + "!" : "Almost there, " + r.first;
+          return only("checkView");
+        case "self":
+          return message(R ? "Wait a minute..." : "Hold up", R ? "That's your game!" : "That's your own game",
+            r.message, [["Back to my card", "checkin.html"]]);
+        case "full":
+          return message(R ? "Player 2 taken" : "Game's full", R ? "Next game's yours!" : "Next game's yours",
+            r.message, [["Home", "index.html"]]);
+        default:
+          return message(R ? "Game over" : "Timed out", R ? "Insert new game" : "That game expired",
+            r.message || "Ask Player 1 to start a fresh game and scan again.", [["Home", "index.html"]]);
+      }
+    });
+  }
+  $("whoGo").onclick = function () {
+    var p = HGB.digits($("phone").value);
+    if (p.length !== 10) { $("whoErr").textContent = "Pop in your 10-digit phone number and you're good to go."; $("whoErr").classList.add("show"); return; }
+    join(p);
+  };
+
+  /* ---------- quick check-in right here ---------- */
+  var code = $("code"), boxes = document.querySelectorAll(".box"), wrap = $("codeWrap");
+  function drawCode() { var v = code.value; boxes.forEach(function (b, i) { b.textContent = v[i] || ""; b.classList.toggle("cur", i === Math.min(v.length, 3)); }); }
+  code.addEventListener("input", function () { code.value = HGB.digits(code.value).slice(0, 4); wrap.classList.remove("bad"); drawCode(); if (code.value.length === 4) checkIn(); });
+  code.addEventListener("focus", function () { wrap.classList.add("focus"); drawCode(); });
+  code.addEventListener("blur", function () { wrap.classList.remove("focus"); });
+  $("checkGo").onclick = checkIn;
+  function checkIn() {
+    if (code.value.length !== 4) { $("checkErr").textContent = "Just need the 4 digits from the taproom screen."; $("checkErr").classList.add("show"); return; }
+    HGB.call("checkin", { phone: me.phone, code: code.value }).then(function (r) {
+      if (!r.ok) {
+        $("checkErr").textContent = r.error === "code" ? "So close! That code doesn't match. Peek at the taproom screen again." : r.message;
+        $("checkErr").classList.add("show"); wrap.classList.remove("bad"); void wrap.offsetWidth; wrap.classList.add("bad"); code.value = ""; drawCode(); return;
+      }
+      HGB.saveToday(r);
+      HGB.toast(R ? "Checked in! Visit " + r.visit : "Checked in! That's visit #" + r.visit, 2600);
+      // checking in here can land on a reward visit: make sure they know
+      if (r.rewards && r.rewards.length) {
+        $("inReward").innerHTML = "<b>" + (R ? "Bonus stage unlocked!" : "You earned a reward") + "</b>Visit #" + r.visit + " gets you a " +
+          HGB.esc(r.rewards.map(function (x) { return x.reward; }).join(" + ")) + '. <a href="checkin.html">Show it to your beertender</a> after the game.';
+        $("inReward").classList.remove("hidden");
+      }
+      join(me.phone);
+    });
+  }
+
+  /* ---------- joined: watch for the result (and rematches) ---------- */
+  function waiting(bonusUsed) {
+    $("title").textContent = R ? "Player 2 ready" : "You're in";
+    $("sub").textContent = "Play on " + host + "'s phone.";
+    $("inP1").textContent = host; $("inP2").textContent = me.first;
+    $("inLead").textContent = "Grab " + host + "'s phone: you're on the top paddle (red). First to 5 wins a bonus check-in. Leave this screen open to see how you did.";
+    $("inNote").classList.toggle("hidden", !bonusUsed);
+    only("inView");
+    clearInterval(poll);
+    poll = setInterval(function () {
+      HGB.call("gameStatus", { token: token }).then(function (st) {
+        if (!st.ok) return;
+        if (st.next) { token = st.next; history.replaceState(null, "", "join.html?t=" + encodeURIComponent(token)); return waiting(false); }
+        if (!st.result) return;
+        clearInterval(poll); poll = setInterval(function () {      // keep an eye out for a rematch
+          HGB.call("gameStatus", { token: token }).then(function (s2) {
+            if (s2.ok && s2.next) {
+              clearInterval(poll); token = s2.next; history.replaceState(null, "", "join.html?t=" + encodeURIComponent(token));
+              HGB.toast(R ? "REMATCH! You're still player 2." : "Rematch! You're still player 2.", 3000); waiting(false);
+            }
+          });
+        }, 2500);
+        var res = st.result;
+        $("title").textContent = res.winner === 2 ? (R ? "You win!" : "You won!") : (R ? "Game over" : "Good game");
+        if (res.winner === 2 && res.bonus) {
+          sessionStorage.setItem("hgb.bonusResult", JSON.stringify(res.bonus));
+          if (HGB.today()) HGB.saveToday(Object.assign({}, res.bonus, { bonus: false }));
+          if (R) HGB.burst({ y: .3 });
+          message(R ? "You win!" : "Winner", R ? "Bonus round!" : "You won, " + me.first + "!",
+            "Your bonus check-in is in. That's visit #" + res.bonus.visit + ". Want to defend your title? Ask " + host + " for a rematch.",
+            [["See my bonus", "checkin.html?bonus=1"]]);
+        } else if (res.winner === 2) {
+          message(R ? "You win!" : "Winner", R ? "Flawless victory!" : "You won, " + me.first + "!",
+            "You already scored today's bonus, so this one goes in the glory column. Come back tomorrow for another shot!", [["My card", "checkin.html"]]);
+        } else {
+          message(R ? "Game over" : "Good game", R ? host.toUpperCase() + " WINS" : host + " takes this one",
+            "Good game! Shake hands, catch your breath, and call a rematch. You can win a bonus check-in once a day.", [["My card", "checkin.html"]]);
+        }
+      });
+    }, 2000);
+  }
+
+  /* ---------- start ---------- */
+  if (!token) message(R ? "No game" : "Hmm", R ? "No game found" : "No game found", "This link is missing its game. Scan Player 1's QR code again.", [["Home", "index.html"]]);
+  else if (me && !new URLSearchParams(location.search).get("who")) join(me.phone);
+  else { if (new URLSearchParams(location.search).get("who")) HGB.forget(); only("whoView"); }
+</script>
+</body>
+</html>

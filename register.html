@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2E2B28">
+<title>Sign Up · Hazel Grover Rewards</title>
+<link rel="icon" href="assets/monogram-green.svg">
+<script src="js/theme.js?v=20261129-12"></script>
+</head>
+<body>
+<header class="top">
+  <img class="logo brand-only" src="assets/stacked-pgh-sage.svg" alt="Hazel Grove Brewing">
+  <img class="logo retro-only" src="assets/px-mono-sage.png" alt="Hazel Grove Brewing">
+  <h1 data-retro="New player">Join the crew</h1>
+  <div class="rule"></div>
+</header>
+
+<main>
+  <form class="panel" id="form" novalidate>
+    <a class="back" href="index.html" data-retro="Back">&larr; Back</a>
+    <h2 data-retro="Enter your info">Create your account</h2>
+    <p class="lead">Easy to sign up, easy to check in, great rewards.</p>
+
+    <div class="field">
+      <label for="phone">Phone number</label>
+      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="412-555-0123">
+      <small>Only used to find you at check-in. Never for texts or marketing.</small>
+    </div>
+    <div class="row">
+      <div class="field"><label for="first">First name</label><input id="first" autocomplete="given-name"></div>
+      <div class="field"><label for="last">Last name</label><input id="last" autocomplete="family-name"></div>
+    </div>
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
+    </div>
+    <div class="field">
+      <label for="month">Birthday</label>
+      <div class="row">
+        <select id="month"><option value="">Month</option></select>
+        <select id="day"><option value="">Day</option></select>
+      </div>
+      <small>No year needed. It's for your birthday beer.</small>
+    </div>
+
+    <div class="error" id="err"></div>
+    <div class="actions"><button class="btn" id="go" type="submit" data-retro="Start game">Create account</button></div>
+    <p class="fine">By signing up you agree to get emails from Hazel Grove. We only send about one a week, and we try to make them entertaining.</p>
+  </form>
+</main>
+
+<script src="js/rules.js?v=20261129-12"></script>
+<script src="js/api.js?v=20261129-12"></script>
+<script src="js/fx.js?v=20261129-12"></script>
+<script>
+  HGB.tapEgg(document.querySelectorAll(".logo"));
+  HGB.previewFlag();
+
+  var $ = function (id) { return document.getElementById(id); };
+  var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  MONTHS.forEach(function (m, i) { $("month").add(new Option(m, ("0" + (i + 1)).slice(-2))); });
+  for (var d = 1; d <= 31; d++) $("day").add(new Option(d, ("0" + d).slice(-2)));
+  var goLabel = $("go").textContent;
+
+  $("phone").addEventListener("input", function (e) {
+    var v = HGB.digits(e.target.value).slice(0, 10);
+    e.target.value = v.length > 6 ? v.slice(0, 3) + "-" + v.slice(3, 6) + "-" + v.slice(6) : v.length > 3 ? v.slice(0, 3) + "-" + v.slice(3) : v;
+  });
+
+  function fail(msg, el) { $("err").innerHTML = msg; $("err").classList.add("show"); if (el) el.focus(); }
+  $("form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    $("err").classList.remove("show");
+    var f = { phone: HGB.digits($("phone").value), first: $("first").value.trim(), last: $("last").value.trim(),
+              email: $("email").value.trim(), bday: $("month").value && $("day").value ? $("month").value + "/" + $("day").value : "" };
+    if (f.phone.length !== 10) return fail("Please enter a 10-digit phone number.", $("phone"));
+    if (!f.first) return fail("What's your first name?", $("first"));
+    if (!f.last) return fail("And your last name?", $("last"));
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return fail("That email doesn't look quite right.", $("email"));
+    if (!f.bday) return fail("Pick your birthday month and day.", $("month"));
+
+    $("go").disabled = true; $("go").textContent = HGB.RETRO ? "LOADING..." : "Signing you up...";
+    HGB.call("register", f).then(function (r) {
+      $("go").disabled = false; $("go").textContent = goLabel;
+      if (!r.ok) {
+        var ct = new URLSearchParams(location.search).get("join");
+        if (r.error === "exists" && ct) return fail("Good news: you're already a Hazel Grover! " + '<a href="join.html?t=' + encodeURIComponent(ct) + '&who=1">Jump into the game here</a>.');
+        if (r.error === "exists") return fail(HGB.esc(r.message) + ' <a href="checkin.html">Check in here</a>.');
+        return fail(HGB.esc(r.message || "Something went wrong. Please try again."));
+      }
+      HGB.remember(r.member);
+      // signed up to join an air hockey game: check in, then straight back to the game
+      var jt = new URLSearchParams(location.search).get("join");
+      location.href = "checkin.html?new=1" + (jt ? "&join=" + encodeURIComponent(jt) : "");
+    });
+  });
+</script>
+</body>
+</html>

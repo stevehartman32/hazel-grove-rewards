@@ -1,0 +1,147 @@
+/* Hazel Grover Rewards — retro theme. Early-'80s home-console look: black
+   screen, scanlines, chunky pixel type, blocky notched boxes, HGB colors as
+   the palette. Fonts: Press Start 2P (titles, buttons, numbers), VT323 (body).
+   No text shadows or glows. */
+@import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap");
+:root {
+  --bg: #0D0C0B; --panel: #191714; --sage: #D9DBB2; --green: #307055; --cream: #F7EFE2; --red: #E2493E; --yellow: #EFCB69; --dim: #6E7062;
+  --pix: "Press Start 2P", monospace; --term: "VT323", monospace;
+  --notch: polygon(0 6px, 6px 6px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px));
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--cream); font-family: var(--term); font-size: 21px; line-height: 1.15; min-height: 100dvh; -webkit-tap-highlight-color: transparent; }
+body::after {                                         /* scanlines */
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 90;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.22) 2px 3px);
+}
+img.px, .px img { image-rendering: pixelated; image-rendering: crisp-edges; }
+button, input, select { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+.brand-only { display: none !important; }
+
+/* ---------- header ---------- */
+.top { text-align: center; padding: 26px 18px 6px; }
+.top .logo.retro-only { width: 88px; height: 88px; display: block; margin: 0 auto; image-rendering: pixelated; cursor: pointer; }
+.top .brandline { font-family: var(--pix); font-size: 11px; color: var(--sage); letter-spacing: .1em; margin-top: 14px; line-height: 1.6; }
+.top h1 { font-family: var(--pix); font-weight: 400; color: var(--yellow); font-size: 19px; line-height: 1.45; margin-top: 16px; text-transform: uppercase; }
+.top .rule { height: 4px; width: 120px; margin: 12px auto 0; background: repeating-linear-gradient(90deg, var(--red) 0 8px, transparent 8px 12px); }
+.top p { margin-top: 12px; color: var(--sage); }
+
+main { max-width: 460px; margin: 0 auto; padding: 10px 18px 32px; }
+.panel { margin-top: 14px; padding: 20px 18px; background: var(--panel); clip-path: var(--notch); border: 0; }
+.panel h2 { font-family: var(--pix); font-weight: 400; font-size: 13px; line-height: 1.6; color: var(--sage); text-transform: uppercase; }
+.panel .lead { margin-top: 8px; }
+.back { display: inline-block; font-family: var(--pix); font-size: 10px; color: var(--dim); text-decoration: none; margin-bottom: 14px; }
+.back::before { content: "< "; }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: block; width: 100%; text-align: center; text-decoration: none; cursor: pointer; border: 0;
+  font-family: var(--pix); font-size: 14px; text-transform: uppercase; letter-spacing: .04em; line-height: 1.4;
+  padding: 18px 14px; background: var(--sage); color: var(--bg); clip-path: var(--notch);
+}
+.btn:active { background: var(--yellow); }
+.btn.alt { background: var(--green); color: var(--cream); }
+.btn[disabled] { opacity: .5; pointer-events: none; }
+.btn + .btn { margin-top: 12px; }
+.btn.blink::after { content: "_"; animation: blink 1s steps(1) infinite; }
+.link { background: none; border: 0; color: var(--yellow); text-decoration: underline; cursor: pointer; }
+.actions { margin-top: 22px; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ---------- forms ---------- */
+.field { margin-top: 18px; }
+.field label { display: block; font-family: var(--pix); font-size: 10px; color: var(--sage); margin-bottom: 9px; text-transform: uppercase; line-height: 1.5; }
+.field input, .field select {
+  width: 100%; font-family: var(--term); font-size: 24px; padding: 9px 12px; border-radius: 0; outline: none;
+  background: var(--bg); border: 3px solid var(--dim); color: var(--yellow);
+}
+.field select { appearance: none; }
+.field input::placeholder { color: #4b4a43; }
+.field input:focus, .field select:focus { border-color: var(--yellow); }
+.field small { display: block; font-size: 17px; margin-top: 6px; color: var(--dim); }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fine { font-size: 17px; text-align: center; margin-top: 16px; color: var(--dim); }
+.error { display: none; margin-top: 16px; padding: 10px 12px; background: var(--red); color: var(--bg); }
+.error::before { content: "GAME OVER?  "; font-family: var(--pix); font-size: 10px; }
+.error.show { display: block; }
+.error a { color: var(--bg); }
+
+.code { position: relative; margin-top: 4px; }
+.code input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; caret-color: transparent; }
+.code .boxes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; pointer-events: none; }
+.code .box { height: 74px; display: grid; place-items: center; font-family: var(--pix); font-size: 30px; color: var(--yellow); background: var(--bg); border: 3px solid var(--dim); }
+.code.focus .box.cur { border-color: var(--yellow); }
+.code.focus .box.cur:empty::after { content: "_"; animation: blink 1s steps(1) infinite; }
+.code.bad .box { border-color: var(--red); animation: shake .3s steps(3); }
+@keyframes shake { 33% { transform: translateX(-6px); } 66% { transform: translateX(6px); } }
+
+/* ---------- home ---------- */
+.perks { list-style: none; margin-top: 14px; }
+.perks li { display: flex; align-items: center; gap: 14px; padding: 9px 0; border-bottom: 2px dashed #2c2a25; }
+.perks .n { flex: none; width: 58px; font-family: var(--pix); font-size: 13px; color: var(--yellow); }
+.perks .what { color: var(--cream); font-size: 22px; }
+.perks .when { display: block; color: var(--dim); font-size: 18px; }
+.hello { font-family: var(--pix); color: var(--yellow); font-size: 16px; text-align: center; line-height: 1.5; }
+.foot { text-align: center; font-size: 16px; color: var(--dim); margin-top: 28px; }
+
+/* ---------- punch card ---------- */
+.punch { text-align: center; }
+.punch .visit { font-family: var(--pix); font-size: 11px; color: var(--sage); }
+.punch .cheers { font-family: var(--pix); font-size: 16px; line-height: 1.5; color: var(--yellow); margin-top: 10px; }
+.caps { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 5%; margin: 20px 0 4px; }
+.slot { width: 20%; max-width: 72px; }
+.slot .mark { width: 100%; aspect-ratio: 1; display: block; image-rendering: pixelated; }
+.slot .num { font-family: var(--pix); font-size: 8px; margin-top: 7px; color: var(--dim); text-transform: uppercase; }
+.slot.prize .num { color: var(--yellow); }
+.slot.next .mark { animation: blink 1s steps(1) infinite; }
+.slot.today .mark { animation: pop .5s steps(4) both .1s; }
+@keyframes pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+.quip { margin-top: 12px; font-family: var(--pix); font-size: 10px; line-height: 1.6; color: var(--red); }
+.next-up { list-style: none; margin-top: 18px; text-align: left; }
+.next-up li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 2px dashed #2c2a25; }
+.next-up .what { font-size: 22px; }
+.next-up .when { display: block; color: var(--dim); font-size: 17px; }
+.next-up .in { margin-left: auto; font-family: var(--pix); font-size: 10px; color: var(--sage); white-space: nowrap; }
+.next-up li.hot .what, .next-up li.hot .in { color: var(--yellow); }
+.next-up .tag { display: block; font-family: var(--pix); font-size: 8px; color: var(--red); margin-bottom: 4px; }
+.note { margin-top: 18px; padding: 12px 14px; background: var(--green); color: var(--cream); text-align: left; clip-path: var(--notch); }
+.note b { display: block; font-family: var(--pix); font-weight: 400; font-size: 9px; color: var(--yellow); margin-bottom: 6px; }
+
+/* ---------- reward ticket ---------- */
+.ticket { position: relative; text-align: center; padding: 26px 18px 22px; background: var(--yellow); color: var(--bg); clip-path: var(--notch); animation: pop .4s steps(4) both; }
+.ticket::before { content: ""; position: absolute; inset: 7px; border: 3px dashed var(--bg); pointer-events: none; }
+.ticket .kicker { font-family: var(--pix); font-size: 11px; animation: blink .8s steps(1) infinite; }
+.ticket .prize { font-family: var(--pix); font-size: 17px; line-height: 1.5; margin: 14px 0 10px; text-transform: uppercase; }
+.ticket .msg { font-size: 21px; }
+.ticket .who { margin-top: 10px; font-family: var(--pix); font-size: 10px; line-height: 1.6; }
+.ticket .perf { margin: 14px -18px; border-top: 3px dashed var(--bg); opacity: .5; }
+.ticket .clock { font-family: var(--pix); font-size: 22px; }
+.ticket .date { font-size: 19px; margin-top: 4px; }
+.ticket .show { margin-top: 12px; display: inline-block; background: var(--bg); color: var(--yellow); font-family: var(--pix); font-size: 9px; line-height: 1.6; padding: 8px 10px; }
+.ticket + .ticket { margin-top: 16px; }
+.ticket .seal { width: 96px; height: 48px; display: block; margin: 0 auto 6px; image-rendering: pixelated; }
+
+/* scrolling ticker text, right to left (e.g. under the check-in code boxes) */
+.marquee { overflow: hidden; white-space: nowrap; }
+.marquee span { display: inline-block; padding-left: 100%; animation: marquee 11s linear infinite; }
+@keyframes marquee { to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .marquee { white-space: normal; } .marquee span { padding-left: 0; } }
+
+/* pixel font reads best in capitals */
+.ticket .kicker, .ticket .who, .ticket .show, .next-up .tag, .punch .visit, .slot .num, .note b { text-transform: uppercase; }
+
+/* ---------- misc ---------- */
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; image-rendering: pixelated; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 200%); z-index: 60; background: var(--yellow); color: var(--bg);
+  font-family: var(--pix); font-size: 10px; line-height: 1.6; padding: 12px 14px; clip-path: var(--notch); max-width: 92vw; text-align: center; }
+.toast.show { transform: translate(-50%, 0); }
+.preview-flag { position: fixed; top: 8px; right: 8px; z-index: 95; background: var(--red); color: var(--bg); font-family: var(--pix); font-size: 8px; padding: 5px 7px; }
+
+/* pixel VW bug: drives in choppy steps */
+#bug { position: fixed; left: 0; bottom: 12px; width: 144px; height: 72px; z-index: 55; pointer-events: none; visibility: hidden; }
+#bug .car { position: absolute; inset: 0; }
+#bug img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

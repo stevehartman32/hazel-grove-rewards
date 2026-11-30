@@ -1,0 +1,149 @@
+/* Hazel Grover Rewards — brand theme (matches the taproom menu screen).
+   Charcoal background, sage script titles, cream text. Fonts: Yellowtail
+   (titles), Oswald (labels, buttons, numbers), Almarai (body). Flat: no shadows. */
+@import url("https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Oswald:wght@500;600;700&family=Yellowtail&display=swap");
+:root {
+  --charcoal: #2E2B28; --charcoal-2: #3A3633; --line: rgba(217,219,178,.35);
+  --sage: #D9DBB2; --green: #307055; --cream: #F7EFE2; --red: #E2493E; --yellow: #EFCB69;
+  --script: "Yellowtail", cursive; --label: "Oswald", "Arial Narrow", sans-serif; --body: "Almarai", Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--charcoal); color: var(--cream); font-family: var(--body); min-height: 100dvh; -webkit-tap-highlight-color: transparent; }
+button, input, select { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+
+/* ---------- header ---------- */
+.top { text-align: center; padding: 28px 20px 8px; }
+.top .logo { width: 128px; height: auto; display: block; margin: 0 auto; cursor: pointer; user-select: none; }
+.top h1 { font-family: var(--script); font-weight: 400; color: var(--sage); font-size: 44px; line-height: 1.1; margin-top: 16px; }
+.top .rule { width: 90px; height: 3px; background: var(--sage); margin: 8px auto 0; border-radius: 2px; }
+.top p { margin-top: 12px; font-size: 15px; line-height: 1.5; opacity: .9; }
+
+main { max-width: 460px; margin: 0 auto; padding: 12px 20px 32px; }
+.panel { border-top: 1px solid var(--line); padding-top: 22px; margin-top: 10px; }
+.panel h2 { font-family: var(--label); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; font-size: 18px; color: var(--sage); }
+.panel .lead { margin-top: 6px; line-height: 1.5; font-size: 15px; opacity: .9; }
+.back { display: inline-block; font-family: var(--label); text-transform: uppercase; letter-spacing: .1em; font-size: 13px; color: var(--sage); text-decoration: none; margin-bottom: 14px; }
+
+/* ---------- buttons: square, flat ---------- */
+.btn {
+  display: block; width: 100%; text-align: center; text-decoration: none; cursor: pointer;
+  font-family: var(--label); font-weight: 600; font-size: 17px; text-transform: uppercase; letter-spacing: .14em;
+  padding: 16px 18px; border-radius: 2px; border: 1.5px solid var(--sage);
+  background: var(--sage); color: var(--charcoal); transition: background .15s, color .15s;
+}
+.btn:active { background: var(--cream); border-color: var(--cream); }
+.btn.alt { background: transparent; color: var(--sage); }
+.btn.alt:active { background: rgba(217,219,178,.12); }
+.btn[disabled] { opacity: .55; pointer-events: none; }
+.btn + .btn { margin-top: 12px; }
+.link { background: none; border: 0; color: var(--sage); text-decoration: underline; cursor: pointer; }
+.actions { margin-top: 24px; }
+
+/* ---------- forms ---------- */
+.field { margin-top: 18px; }
+.field label { display: block; font-family: var(--label); font-weight: 500; text-transform: uppercase; letter-spacing: .1em; font-size: 13px; color: var(--sage); margin-bottom: 7px; }
+.field input, .field select {
+  width: 100%; font-size: 17px; padding: 13px 12px; border-radius: 2px; outline: none;
+  background: var(--charcoal-2); border: 1px solid var(--line); color: var(--cream);
+}
+.field select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--sage) 50%), linear-gradient(135deg, var(--sage) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 55%, calc(100% - 13px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
+.field input::placeholder { color: rgba(247,239,226,.35); }
+.field input:focus, .field select:focus { border-color: var(--sage); }
+.field small { display: block; font-size: 12.5px; margin-top: 6px; opacity: .7; line-height: 1.45; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fine { font-size: 12.5px; text-align: center; margin-top: 16px; opacity: .7; line-height: 1.5; }
+.error { display: none; margin-top: 16px; padding: 11px 12px; border-left: 3px solid var(--red); background: rgba(226,73,62,.12); font-size: 14.5px; line-height: 1.4; }
+.error.show { display: block; }
+.error a { color: var(--cream); }
+
+.code { position: relative; margin-top: 4px; }
+.code input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; caret-color: transparent; }
+.code .boxes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; pointer-events: none; }
+.code .box {
+  height: 72px; display: grid; place-items: center; border-radius: 2px;
+  font-family: var(--label); font-weight: 600; font-size: 40px; color: var(--cream);
+  background: var(--charcoal-2); border: 1px solid var(--line);
+}
+.code.focus .box.cur { border-color: var(--sage); }
+.code.bad .box { border-color: var(--red); animation: shake .4s; }
+@keyframes shake { 25%,75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+
+/* ---------- home ---------- */
+.perks { list-style: none; margin-top: 14px; }
+.perks li { display: flex; align-items: baseline; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.perks .n { flex: none; width: 64px; font-family: var(--label); font-weight: 700; font-size: 20px; color: var(--sage); text-transform: uppercase; }
+.perks .what { font-family: var(--label); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; font-size: 16px; }
+.perks .when { display: block; font-family: var(--body); text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 13px; opacity: .75; margin-top: 2px; }
+.hello { font-family: var(--script); color: var(--sage); font-size: 34px; text-align: center; }
+.foot { text-align: center; font-size: 11.5px; opacity: .5; margin-top: 30px; letter-spacing: .04em; }
+
+/* ---------- punch card ---------- */
+.punch { text-align: center; }
+.punch .visit { font-family: var(--label); font-weight: 600; text-transform: uppercase; letter-spacing: .16em; font-size: 14px; color: var(--sage); }
+.punch .cheers { font-family: var(--script); color: var(--sage); font-size: 40px; line-height: 1.1; margin-top: 2px; }
+.caps { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 5%; margin: 22px 0 6px; }
+.slot { width: 20%; max-width: 76px; }
+.slot .mark { width: 100%; aspect-ratio: 1; display: block; }
+.slot.empty .mark { opacity: .22; }
+.slot .num { font-family: var(--label); font-weight: 500; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin-top: 5px; opacity: .65; }
+.slot.prize .num { color: var(--yellow); opacity: 1; }
+.slot.prize.empty .mark { opacity: 1; }
+.slot.next .mark { animation: breathe 2.2s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.07); } }
+.slot.today .mark { animation: stampIn .55s cubic-bezier(.2,1.2,.4,1) both .15s; }
+@keyframes stampIn { 0% { transform: scale(1.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+.quip { margin-top: 12px; font-family: var(--label); text-transform: uppercase; letter-spacing: .1em; font-size: 14px; color: var(--yellow); }
+.next-up { list-style: none; margin-top: 18px; text-align: left; border-top: 1px solid var(--line); }
+.next-up li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.next-up .what { font-family: var(--label); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; font-size: 15.5px; }
+.next-up .when { display: block; font-size: 12.5px; opacity: .7; margin-top: 2px; }
+.next-up .in { margin-left: auto; font-family: var(--label); font-weight: 600; font-size: 15px; color: var(--sage); white-space: nowrap; }
+.next-up li.hot .what, .next-up li.hot .in { color: var(--yellow); }
+.next-up .tag { display: block; font-family: var(--label); font-size: 11px; letter-spacing: .16em; color: var(--yellow); margin-bottom: 2px; }
+.note { margin-top: 18px; padding: 12px 14px; border: 1px solid var(--yellow); color: var(--cream); text-align: left; font-size: 14.5px; line-height: 1.5; }
+.note b { color: var(--yellow); font-family: var(--label); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; font-size: 13px; display: block; margin-bottom: 2px; }
+
+/* ---------- reward ticket (no shadow) ---------- */
+.ticket {
+  position: relative; text-align: center; padding: 26px 24px 24px; background: var(--cream); color: var(--charcoal);
+  --notch: radial-gradient(circle at 0 58%, transparent 14px, #000 14.5px) left / 51% 100% no-repeat,
+           radial-gradient(circle at 100% 58%, transparent 14px, #000 14.5px) right / 51% 100% no-repeat;
+  -webkit-mask: var(--notch); mask: var(--notch); border-radius: 4px;
+  animation: ticketIn .6s ease-out both;
+}
+.ticket::before { content: ""; position: absolute; inset: 8px; border: 1.5px dashed var(--green); border-radius: 2px; pointer-events: none; }
+@keyframes ticketIn { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ticket .kicker { font-family: var(--label); font-weight: 600; font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: var(--red); }
+.ticket .prize { font-family: var(--script); font-size: 46px; line-height: 1.05; color: var(--green); margin: 8px 0 6px; }
+.ticket .msg { font-size: 14.5px; line-height: 1.45; }
+.ticket .who { margin-top: 12px; font-family: var(--label); font-weight: 600; text-transform: uppercase; letter-spacing: .1em; font-size: 14px; }
+.ticket .perf { margin: 16px -24px; border-top: 2px dotted var(--charcoal); opacity: .35; }
+.ticket .clock { font-family: var(--label); font-weight: 600; font-size: 34px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.ticket .date { font-size: 13.5px; opacity: .75; }
+.ticket .show { margin-top: 14px; display: inline-block; background: var(--green); color: var(--cream); font-family: var(--label); font-weight: 600;
+  text-transform: uppercase; letter-spacing: .14em; font-size: 13px; padding: 8px 14px; border-radius: 2px; }
+.ticket + .ticket { margin-top: 16px; }
+.ticket .seal { width: 46px; height: 46px; display: block; margin: 0 auto 8px; }
+
+/* ---------- misc ---------- */
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 160%); z-index: 60; background: var(--sage); color: var(--charcoal);
+  font-family: var(--label); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; font-size: 14px; padding: 12px 16px; border-radius: 2px;
+  transition: transform .3s ease; max-width: 92vw; text-align: center; }
+.toast.show { transform: translate(-50%, 0); }
+.preview-flag { position: fixed; top: 8px; right: 8px; z-index: 70; background: var(--yellow); color: var(--charcoal); font-family: var(--label);
+  font-weight: 600; font-size: 11px; letter-spacing: .12em; padding: 3px 8px; border-radius: 2px; }
+
+/* VW bug (phone): drives along the bottom on reward screens */
+#bug { position: fixed; left: 0; bottom: 10px; width: 44vw; max-width: 220px; aspect-ratio: 800 / 394; z-index: 55; pointer-events: none; visibility: hidden; }
+#bug .car { position: absolute; inset: 0; } #bug img { position: absolute; }
+#bug .body { inset: 0; width: 100%; height: 100%; }
+#bug .rim { top: 67.83%; width: 12.301%; height: 25%; } #bug .rim.rear { left: 15.962%; } #bug .rim.front { left: 76.23%; }
+#bug .badge { left: 50.6%; top: 53%; width: 10.4%; }
+#bug .shadow { position: absolute; left: 4%; right: 4%; bottom: -2.5%; height: 7%; background: radial-gradient(closest-side, rgba(0,0,0,.55), rgba(0,0,0,0)); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.retro-only { display: none !important; }

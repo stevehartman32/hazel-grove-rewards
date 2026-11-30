@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2E2B28">
+<title>Taproom · Hazel Grover Rewards</title>
+<link rel="icon" href="assets/monogram-green.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Oswald:wght@500;600;700&family=Yellowtail&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<script>window.HGB_OWN_CSS = true;</script>
+<script src="js/theme.js?v=20261129-12"></script>
+<style>
+  /* Vertical Galaxy Tab at the register. Everything in vh/vw so it fills any portrait screen. */
+  :root { --charcoal: #2E2B28; --sage: #D9DBB2; --green: #307055; --cream: #F7EFE2; --red: #E2493E; --yellow: #EFCB69; --dim: #6E7062; --black: #0D0C0B; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body { cursor: none; user-select: none; }
+  .stage { position: relative; height: 100%; display: grid; grid-template-rows: auto auto 1fr auto auto; justify-items: center; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+
+  /* ================= BRAND (matches the taproom menu screen) ================= */
+  [data-theme="brand"] body { background: var(--charcoal); color: var(--cream); font-family: "Almarai", Helvetica, Arial, sans-serif; }
+  [data-theme="brand"] .retro-only { display: none !important; }
+  [data-theme="brand"] .stage { padding: 3.4vh 6vw 2.2vh; }
+  [data-theme="brand"] header { text-align: center; }
+  [data-theme="brand"] header h1 { font-family: "Yellowtail", cursive; font-weight: 400; color: var(--sage); font-size: 7.6vh; line-height: 1.05; }
+  [data-theme="brand"] header .rule { width: 22vw; height: .45vh; margin: 1vh auto 0; background: var(--sage); border-radius: 1vh; }
+  [data-theme="brand"] header p { font-size: 2.5vh; margin-top: 2vh; line-height: 1.35; }
+
+  [data-theme="brand"] .code { margin-top: 3.6vh; text-align: center; width: 100%; }
+  [data-theme="brand"] .code .lbl { font-family: "Oswald", sans-serif; font-weight: 600; text-transform: uppercase; letter-spacing: .22em; font-size: 2.4vh; color: var(--sage); }
+  [data-theme="brand"] .digits { display: flex; justify-content: center; gap: 2.4vw; margin-top: 1.6vh; }
+  [data-theme="brand"] .digit {
+    width: 16vw; height: 13vh; display: grid; place-items: center; border: .3vh solid var(--sage); border-radius: .4vh;
+    font-family: "Oswald", sans-serif; font-weight: 700; font-size: 10vh; line-height: 1; color: var(--cream);
+    transition: opacity .25s;
+  }
+  [data-theme="brand"] .digit.swap { opacity: 0; }
+  [data-theme="brand"] .timer { margin: 2vh auto 0; width: 60vw; font-family: "Oswald", sans-serif; font-weight: 500; text-transform: uppercase; letter-spacing: .14em; font-size: 1.7vh; opacity: .75; text-align: center; }
+  [data-theme="brand"] .bar { height: .35vh; background: rgba(217,219,178,.25); margin-top: .9vh; }
+  [data-theme="brand"] .bar i { display: block; height: 100%; background: var(--sage); transform-origin: left; }
+
+  [data-theme="brand"] .join { align-self: center; display: grid; grid-template-columns: auto 1fr; gap: 5vw; align-items: center; width: 86vw; }
+  [data-theme="brand"] .qr { width: 20vh; height: 20vh; background: #fff; padding: 1vh; border-radius: .6vh; }
+  [data-theme="brand"] .join .scan { font-family: "Oswald", sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; font-size: 2.6vh; color: var(--sage); text-align: center; margin-top: 1.2vh; }
+  [data-theme="brand"] .join h2 { font-family: "Yellowtail", cursive; font-weight: 400; color: var(--sage); font-size: 4.6vh; line-height: 1.1; margin-bottom: 1vh; }
+  [data-theme="brand"] .join ul { list-style: none; font-size: 2.1vh; line-height: 1.3; }
+  [data-theme="brand"] .join li { position: relative; padding-left: 1.3em; margin-bottom: .8vh; }
+  [data-theme="brand"] .join li::before { content: ""; position: absolute; left: .15em; top: .42em; width: .45em; height: .45em; border-radius: 50%; background: var(--sage); }
+  [data-theme="brand"] .join strong { font-family: "Oswald", sans-serif; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+
+  [data-theme="brand"] .road { height: 10vh; width: 100%; }
+  [data-theme="brand"] footer { display: flex; justify-content: center; }
+  [data-theme="brand"] footer .logo { height: 6vh; width: auto; }
+
+  [data-theme="brand"] #bug { position: fixed; left: 0; bottom: 9vh; height: 9vh; aspect-ratio: 800 / 394; z-index: 5; pointer-events: none; visibility: hidden; }
+  [data-theme="brand"] #bug .car { position: absolute; inset: 0; } [data-theme="brand"] #bug img { position: absolute; }
+  [data-theme="brand"] #bug .body { inset: 0; width: 100%; height: 100%; }
+  [data-theme="brand"] #bug .rim { top: 67.83%; width: 12.301%; height: 25%; } [data-theme="brand"] #bug .rim.rear { left: 15.962%; } [data-theme="brand"] #bug .rim.front { left: 76.23%; }
+  [data-theme="brand"] #bug .badge { left: 50.6%; top: 53%; width: 10.4%; }
+  [data-theme="brand"] #bug .shadow { position: absolute; left: 4%; right: 4%; bottom: -2.5%; height: 7%; background: radial-gradient(closest-side, rgba(0,0,0,.55), rgba(0,0,0,0)); }
+
+  /* ================= RETRO ================= */
+  [data-theme="retro"] body { background: var(--black); color: var(--cream); font-family: "VT323", monospace; }
+  [data-theme="retro"] .brand-only { display: none !important; }
+  [data-theme="retro"] body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 90;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 .2vh, rgba(0,0,0,.25) .2vh .32vh); }
+  [data-theme="retro"] .stage { padding: 2vh 5vw 1.6vh; grid-template-rows: auto auto auto auto 1fr auto auto; }
+  [data-theme="retro"] .hud { width: 100%; display: flex; justify-content: space-between; text-align: center; font-family: "Press Start 2P", monospace; font-size: 1.5vh; line-height: 1.7; color: var(--red); }
+  [data-theme="retro"] .hud span b { display: block; color: var(--cream); font-weight: 400; }
+  [data-theme="retro"] #invaders { width: 100%; height: 8vh; image-rendering: pixelated; margin-top: 1.4vh; }
+  [data-theme="retro"] header { text-align: center; margin-top: 1vh; }
+  [data-theme="retro"] header h1 { font-family: "Press Start 2P", monospace; font-weight: 400; color: var(--yellow); font-size: 3.2vh; line-height: 1.5; }
+  [data-theme="retro"] header p { font-family: "Press Start 2P", monospace; font-size: 1.6vh; color: var(--sage); margin-top: 1.4vh; }
+  [data-theme="retro"] .code { margin-top: 2.6vh; text-align: center; width: 100%; }
+  [data-theme="retro"] .code .lbl { font-family: "Press Start 2P", monospace; font-size: 2vh; color: var(--sage); }
+  [data-theme="retro"] .digits { display: flex; justify-content: center; gap: 2.4vw; margin-top: 2vh; }
+  [data-theme="retro"] .digit { width: 15vw; height: 11vh; display: grid; place-items: center; border: .6vh solid var(--yellow);
+    font-family: "Press Start 2P", monospace; font-size: 6.4vh; color: var(--yellow); }
+  [data-theme="retro"] .digit.swap { visibility: hidden; }
+  [data-theme="retro"] .timer { margin: 2vh auto 0; width: 64vw; font-family: "Press Start 2P", monospace; font-size: 1.4vh; color: var(--dim); text-align: center; }
+  [data-theme="retro"] .bar { height: 1.2vh; margin-top: 1vh; border: .3vh solid var(--dim); }
+  [data-theme="retro"] .bar i { display: block; height: 100%; background: var(--green); transform-origin: left; }
+  [data-theme="retro"] .join { align-self: center; display: grid; grid-template-columns: auto 1fr; gap: 4vw; align-items: center; width: 90vw; }
+  [data-theme="retro"] .qr { width: 17vh; height: 17vh; background: #fff; padding: 1vh; }
+  [data-theme="retro"] .join .scan { font-family: "Press Start 2P", monospace; font-size: 1.5vh; color: var(--yellow); text-align: center; margin-top: 1.4vh; line-height: 1.6; animation: blink 1s steps(1) infinite; }
+  [data-theme="retro"] .join h2 { font-family: "Press Start 2P", monospace; font-weight: 400; font-size: 2vh; color: var(--sage); line-height: 1.6; margin-bottom: 1.4vh; }
+  [data-theme="retro"] .join ul { list-style: none; font-size: 2.6vh; line-height: 1.05; }
+  [data-theme="retro"] .join li { margin-bottom: .7vh; }
+  [data-theme="retro"] .join li::before { content: "> "; color: var(--red); }
+  [data-theme="retro"] .join strong { color: var(--yellow); font-weight: 400; }
+  [data-theme="retro"] .road { height: 9vh; width: 100%; border-bottom: .6vh dashed var(--dim); }
+  [data-theme="retro"] footer { font-family: "Press Start 2P", monospace; font-size: 1.3vh; color: var(--dim); margin-top: 1.4vh; }
+  [data-theme="retro"] #bug { position: fixed; left: 0; bottom: 6.4vh; height: 9vh; aspect-ratio: 2 / 1; z-index: 5; pointer-events: none; visibility: hidden; }
+  [data-theme="retro"] #bug .car { position: absolute; inset: 0; }
+  [data-theme="retro"] #bug img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #status { position: fixed; left: 1vw; bottom: .5vh; font-size: 1.2vh; opacity: .45; z-index: 3; font-family: sans-serif; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="hud retro-only"><span>1UP<b>HAZEL</b></span><span>HI-SCORE<b>GROVER</b></span><span>CREDIT<b>FREE</b></span></div>
+  <canvas id="invaders" class="retro-only" width="160" height="40"></canvas>
+
+  <header>
+    <h1 class="brand-only">Hazel Grover Rewards</h1>
+    <div class="rule brand-only"></div>
+    <h1 class="retro-only">HAZEL GROVER<br>REWARDS</h1>
+    <p class="brand-only">Check in every visit for free beer and more.</p>
+    <p class="retro-only">INSERT VISIT TO CONTINUE</p>
+  </header>
+
+  <div class="code">
+    <div class="lbl">Today's check-in code</div>
+    <div class="digits" id="digits"><div class="digit">-</div><div class="digit">-</div><div class="digit">-</div><div class="digit">-</div></div>
+    <div class="timer"><span id="left">New code soon</span><div class="bar"><i id="bar"></i></div></div>
+  </div>
+
+  <div class="join">
+    <div>
+      <div class="qr" id="qr"></div>
+      <div class="scan brand-only">Scan to join</div>
+      <div class="scan retro-only">SCAN TO<br>PRESS START</div>
+    </div>
+    <div>
+      <h2 class="brand-only">Including</h2>
+      <h2 class="retro-only">BONUS STAGES</h2>
+      <ul id="perks"></ul>
+    </div>
+  </div>
+
+  <div class="road"></div>
+  <footer>
+    <img class="logo brand-only" src="assets/horizontal-sage.svg" alt="Hazel Grove Brewing">
+    <span class="retro-only">&copy; <span id="yr"></span> HAZEL GROVE BREWING &middot; PITTSBURGH PA</span>
+  </footer>
+</div>
+<div id="status"></div>
+
+<script src="js/rules.js?v=20261129-12"></script>
+<script src="js/api.js?v=20261129-12"></script>
+<script src="js/fx.js?v=20261129-12"></script>
+<script src="js/qr.js?v=20261129-12"></script>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search), R = HGB.RETRO;
+  $("yr").textContent = new Date().getFullYear();
+  $("qr").innerHTML = HGBQR.svg(HGB.SITE_URL);
+  if (R) document.querySelector(".code .lbl").textContent = "ENTER THIS CODE";
+
+  HGB.call("rules").then(function (r) {
+    $("perks").innerHTML = HGB.perkList((r.rules || []).filter(function (x) { return x.type !== "visit" || x.n <= 25; })).slice(0, 4).map(function (p) {
+      var when = p.when.replace(", once a year", "").replace(/^Within (\d+) days of your birthday/, "your birthday week");
+      if (R) when = when.replace(/^Every /, "every ").replace(/^On your /, "on ").replace(/ visit$/, "").replace("your birthday week", "birthday week");
+      return "<li><strong>" + HGB.esc(p.what.replace(/^Free\s+(HGB\s+)?/i, "")) + "</strong> " + HGB.esc(when.charAt(0).toLowerCase() + when.slice(1)) + "</li>";
+    }).join("") + (R ? "<li><strong>Bonus check-in</strong> beat a friend at phone hockey</li>"
+                     : "<li><strong>Bonus check-in</strong> for beating a friend (or new friend) at phone hockey</li>");
+  });
+
+  /* ---------- the code ---------- */
+  // The tablet proves it's the tablet with a key saved on it once: taproom.html?key=XXXX
+  if (params.get("key")) { HGB.store.set("tabletKey", params.get("key")); history.replaceState(null, "", "taproom.html"); }
+  var current = "", nextChange = 0, period = 600000, timer;
+  function setDigits(code) {
+    var ds = document.querySelectorAll(".digit");
+    String(code).split("").forEach(function (c, i) {
+      ds[i].classList.add("swap");
+      setTimeout(function () { ds[i].textContent = c; ds[i].classList.remove("swap"); }, 260 + i * 90);
+    });
+  }
+  function load() {
+    clearTimeout(timer);
+    HGB.call("code", { key: HGB.store.get("tabletKey") }).then(function (r) {
+      if (!r.ok) { $("status").textContent = r.message || "Can't get the code"; timer = setTimeout(load, 15000); return; }
+      $("status").textContent = HGB.PREVIEW ? "Preview mode" : "";
+      period = (r.minutes || 10) * 60000; nextChange = r.nextChange;
+      if (r.code !== current) {
+        var first = !current; current = r.code;
+        // the bug "delivers" each new code: the digits change as it passes the middle
+        if (first) setDigits(r.code);
+        else HGB.driveBug(null, { onMid: function () { setDigits(r.code); } }).then(function (drove) { if (!drove) setDigits(r.code); });
+      }
+      timer = setTimeout(load, Math.max(2000, nextChange - Date.now() + 1500));
+    });
+  }
+  function countdown() {
+    var ms = Math.max(0, nextChange - Date.now()), m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60;
+    $("left").textContent = nextChange ? (R ? "NEW CODE IN " : "New code in ") + m + ":" + ("0" + s).slice(-2) : "Loading code...";
+    $("bar").style.transform = "scaleX(" + (nextChange ? ms / period : 1) + ")";
+  }
+  load(); setInterval(countdown, 1000); countdown();
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+
+  /* ---------- the bug also drives by every 2 minutes (?bug=test: every 20s) ---------- */
+  setInterval(function () { HGB.driveBug(); }, params.get("bug") === "test" ? 20000 : 120000);
+
+  /* ---------- retro: a formation of pixel hop cones marching back and forth ---------- */
+  if (R) (function () {
+    var c = $("invaders"), ctx = c.getContext("2d");
+    var HOP = [["...x...", "..xxx..", ".xxxxx.", "xx.x.xx", ".xxxxx.", "xx.x.xx", ".xxxxx.", "..x.x..", "...x..."],
+               ["...x...", "..xxx..", ".xxxxx.", "x.xxx.x", ".xxxxx.", "x.xxx.x", ".xxxxx.", ".x...x.", "...x..."]];
+    var cols = ["#307055", "#D9DBB2", "#EFCB69"], x = 4, dir = 1, frame = 0;
+    function draw() {
+      ctx.clearRect(0, 0, c.width, c.height);
+      for (var row = 0; row < 3; row++) for (var col = 0; col < 8; col++) {
+        var spr = HOP[(frame + row) % 2], ox = x + col * 14, oy = 2 + row * 12;
+        ctx.fillStyle = cols[row];
+        spr.forEach(function (line, j) { for (var i = 0; i < line.length; i++) if (line[i] === "x") ctx.fillRect(ox + i, oy + j, 1, 1); });
+      }
+    }
+    setInterval(function () {
+      if (document.hidden) return;
+      x += dir * 2; frame++;
+      if (x > c.width - 8 * 14 - 2 || x < 2) dir = -dir;
+      draw();
+    }, 450);
+    draw();
+  })();
+
+  /* ---------- keep the screen awake; tap once for full screen ---------- */
+  function wake() { if ("wakeLock" in navigator && !document.hidden) navigator.wakeLock.request("screen").catch(function () {}); }
+  wake(); document.addEventListener("visibilitychange", wake);
+  document.addEventListener("click", function () {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
+    wake();
+  });
+</script>
+</body>
+</html>

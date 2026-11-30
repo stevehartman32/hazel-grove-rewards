@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hazel Grover Rewards · Preview all screens</title>
+<link rel="icon" href="assets/monogram-green.svg">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Almarai:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; font-family: Almarai, system-ui, sans-serif; background: #E9E6DA; color: #2E2B28; }
+  header { padding: 18px 24px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  h1 { font-family: Oswald, sans-serif; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; margin: 0; font-size: 22px; }
+  select, button { font: inherit; padding: 6px 10px; border: 1px solid #2E2B28; border-radius: 2px; background: #fff; }
+  .grid { display: flex; flex-wrap: wrap; gap: 28px; padding: 6px 24px 40px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { font-weight: 700; margin-bottom: 8px; }
+  .phone { width: 390px; height: 800px; border: 10px solid #111; border-radius: 36px; overflow: hidden; background: #000; }
+  .tablet-wrap { width: 400px; height: 640px; border: 12px solid #111; border-radius: 22px; overflow: hidden; background: #000; }
+  .tablet-wrap iframe { width: 800px; height: 1280px; transform: scale(.5); transform-origin: 0 0; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; background: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hazel Grover Rewards: all screens</h1>
+  <label>Look <select id="theme"><option value="retro">Retro 1980s</option><option value="brand">On brand</option></select></label>
+  <button id="reset">Reset sample data</button>
+</header>
+<div class="grid" id="grid"></div>
+<script>
+  var SCREENS = [
+    ["Taproom tablet", "taproom.html", "tablet"],
+    ["Home (first visit)", "index.html?embed=1"],
+    ["Sign up", "register.html?embed=1"],
+    ["Check in", "checkin.html?embed=1"],
+    ["Punch card: visit 4", "checkin.html?embed=1&demo=4"],
+    ["Reward ticket: visit 7", "checkin.html?embed=1&demo=7"],
+    ["Next up is a 4-pack: visit 24", "checkin.html?embed=1&demo=24"],
+    ["Milestone: visit 25", "checkin.html?embed=1&demo=25"],
+    ["Birthday reward", "checkin.html?embed=1&demo=10&bday=reward"],
+    ["Birthday heads-up", "checkin.html?embed=1&demo=9&bday=headsup"],
+    ["Fun line: visit 42", "checkin.html?embed=1&demo=42"],
+    ["Already checked in today", "checkin.html?embed=1&demo=12&already=1"]
+  ];
+  function build() {
+    var q = "theme=" + document.getElementById("theme").value;
+    document.getElementById("grid").innerHTML = SCREENS.map(function (x) {
+      var url = x[1] + (q ? (x[1].indexOf("?") > -1 ? "&" : "?") + q : "");
+      return x[2] === "tablet"
+        ? '<figure><figcaption>' + x[0] + ' (800×1280, shown at half size)</figcaption><div class="tablet-wrap"><iframe src="' + url + '"></iframe></div></figure>'
+        : '<figure><figcaption>' + x[0] + '</figcaption><div class="phone"><iframe src="' + url + '"></iframe></div></figure>';
+    }).join("");
+  }
+  document.getElementById("theme").onchange = build;
+  document.getElementById("reset").onclick = function () { localStorage.removeItem("hgb.mockdb"); localStorage.removeItem("hgb.me"); build(); };
+  build();
+</script>
+</body>
+</html>
