@@ -24,105 +24,97 @@
    one member row (TextFinder) and writes at most two rows.
    ===================================================================== */
 
-/* Reward rules engine. Plain JavaScript with no browser code, so the exact
-   same file runs in the Apps Script backend and in the preview/mock mode.
+/* =====================================================================
+   ONE-TIME SETUP. Run this once from the Apps Script editor.
+   Creates the four tabs, copies members from the old "users" tab
+   (duplicates left as-is), loads the reward rules, makes the secrets,
+   and writes the tablet link into Settings. Safe to run again: it never
+   overwrites a tab that already has data.
+   ===================================================================== */
+function setup() {
+  var book = ss();
+  var props = PropertiesService.getScriptProperties();
+  if (!props.getProperty("CODE_SECRET")) props.setProperty("CODE_SECRET", Utilities.getUuid() + Utilities.getUuid());
+  if (!props.getProperty("TABLET_KEY")) props.setProperty("TABLET_KEY", Utilities.getUuid().replace(/-/g, ""));
 
-   A rule (one row of the Rewards tab):
-     { on: true, type: "every" | "visit" | "birthday" | "birthday-headsup",
-       n: 7, reward: "Free HGB Draft Beer", message: "Seventh heaven!" }
-     every            reward on every nth visit
-     visit            reward only on visit number n
-     birthday         reward within n days before/after the birthday, once a year
-     birthday-headsup message only, from n days before the birthday until the
-                      birthday reward window opens (hidden once claimed)        */
-var HGBRules = (function () {
-  var DAY = 86400000;
-  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-  function active(rules, type) {
-    return rules.filter(function (r) { return r.on !== false && r.type === type && r.n > 0; });
-  }
-  function midnight(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
-  function fmt(d) { return MONTHS[d.getMonth()] + " " + d.getDate(); }
-
-  // The birthday occurrence nearest to `today` (last year's, this year's or next year's).
-  function nearestBirthday(bday, today) {
-    var m = /^(\d{1,2})\/(\d{1,2})/.exec(bday || "");
-    if (!m) return null;
-    var t = midnight(today), best = null;
-    [-1, 0, 1].forEach(function (k) {
-      var d = new Date(t.getFullYear() + k, +m[1] - 1, +m[2]);
-      if (!best || Math.abs(d - t) < Math.abs(best - t)) best = d;
-    });
-    return best;
-  }
-
-  function fill(text, vars) {
-    return String(text || "").replace(/\{(\w+)\}/g, function (all, k) { return k in vars ? vars[k] : all; });
-  }
-
-  /* Everything that happens on one check-in.
-       visit             the visit number being logged (already counted)
-       member            { first, bday: "MM/DD", bdayClaimYear }
-     Returns rewards earned now, messages to show, the upcoming rewards and
-     bdayClaimYear to save when a birthday reward was given.                   */
-  function evaluate(rules, visit, member, today) {
-    today = today || new Date();
-    var out = { rewards: [], messages: [], upcoming: upcoming(rules, visit, 3), cycle: cycle(rules), bdayClaimYear: null };
-    var vars = { first: member.first || "", visit: visit };
-
-    active(rules, "every").forEach(function (r) {
-      if (visit % r.n === 0) out.rewards.push({ kind: "every", reward: r.reward, message: fill(r.message, vars) });
-    });
-    active(rules, "visit").forEach(function (r) {
-      if (visit === r.n) out.rewards.push({ kind: "visit", reward: r.reward, message: fill(r.message, vars) });
-    });
-
-    var bd = nearestBirthday(member.bday, today);
-    if (bd) {
-      var days = Math.round((bd - midnight(today)) / DAY);       // + = birthday ahead, - = past
-      var claimed = String(member.bdayClaimYear || "") === String(bd.getFullYear());
-      var win = 0;
-      active(rules, "birthday").forEach(function (r) {
-        win = Math.max(win, r.n);
-        if (!claimed && Math.abs(days) <= r.n) {
-          out.rewards.push({ kind: "birthday", reward: r.reward, message: fill(r.message, vars) });
-          out.bdayClaimYear = bd.getFullYear();
-          claimed = true;
-        }
-      });
-      active(rules, "birthday-headsup").forEach(function (r) {
-        if (!claimed && days > win && days <= r.n) {
-          var start = new Date(bd.getTime() - win * DAY), end = new Date(bd.getTime() + win * DAY);
-          out.messages.push({ kind: "birthday-headsup",
-            message: fill(r.message, { first: vars.first, start: fmt(start), end: fmt(end), days: days }) });
-        }
-      });
+  function makeTab(name, cols, widths) {
+    var sh = book.getSheetByName(name) || book.insertSheet(name);
+    if (sh.getLastRow() === 0) {
+      sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight("bold").setBackground("#2E2B28").setFontColor("#D9DBB2");
+      sh.setFrozenRows(1);
+      (widths || []).forEach(function (w, i) { if (w) sh.setColumnWidth(i + 1, w); });
     }
-    return out;
+    return sh;
   }
 
-  // The next few reward visits after `visit` (each visit listed once).
-  function upcoming(rules, visit, count) {
-    var list = [], horizon = visit + 400;
-    for (var v = visit + 1; v <= horizon && list.length < count; v++) {
-      var here = [];
-      active(rules, "visit").forEach(function (r) { if (r.n === v) here.push(r.reward); });
-      active(rules, "every").forEach(function (r) { if (v % r.n === 0) here.push(r.reward); });
-      if (here.length) list.push({ visit: v, rewards: here, inVisits: v - visit });
-    }
-    return list;
+  // Members (+ import from the old "users" tab)
+  var mem = makeTab(TABS.members, MEMBER_COLS, [110, 100, 110, 200, 80, 60, 150, 120, 150, 110, 100, 80, 200]);
+  mem.getRange("A:A").setNumberFormat("@"); mem.getRange("E:E").setNumberFormat("@");
+  mem.getRange("H:H").setNumberFormat("@"); mem.getRange("K:K").setNumberFormat("@");
+  var imported = 0;
+  var old = book.getSheets().filter(function (s) { return s.getName().toLowerCase() === "users"; })[0];
+  if (mem.getLastRow() === 1 && old && old.getLastRow() > 1) {
+    var v = old.getDataRange().getValues(), oh = v[0].map(function (x) { return String(x).trim().toLowerCase(); });
+    var c = function (n) { return oh.indexOf(n); };
+    var rows = v.slice(1).filter(function (r) { return String(r[c("username")]).trim() !== ""; }).map(function (r) {
+      var user = String(r[c("username")]).trim(), digits = cleanPhone(user);
+      var lastStr = String(r[c("last_check_in")] || "").replace(/"/g, ""), last = lastStr ? new Date(lastStr) : "";
+      if (r[c("last_check_in")] instanceof Date) last = r[c("last_check_in")];
+      var row = {};
+      row.Phone = digits.length >= 10 ? digits : user.toLowerCase();       // the one name-style username stays as typed
+      row.First = r[c("first_name")]; row.Last = r[c("last_name")]; row.Email = r[c("email")];
+      row.Birthday = bdayText(r[c("birthday")]); row.Visits = +r[c("check_in_count")] || 0;
+      row["Last Visit"] = last && !isNaN(last) ? last : ""; row["Legacy ID"] = r[c("id")];
+      return MEMBER_COLS.map(function (k) { return row[k] === undefined ? "" : row[k]; });
+    });
+    if (rows.length) mem.getRange(2, 1, rows.length, MEMBER_COLS.length).setValues(rows);
+    imported = rows.length;
   }
+  mem.getRange("G:G").setNumberFormat("m/d/yyyy h:mm am/pm"); mem.getRange("I:I").setNumberFormat("m/d/yyyy");
 
-  // Punch-card size: the smallest "every" rule (7 by default).
-  function cycle(rules) {
-    var ns = active(rules, "every").map(function (r) { return r.n; });
-    return ns.length ? Math.min.apply(null, ns) : 7;
+  // Check-ins log
+  var ck = makeTab(TABS.checkins, CHECKIN_COLS, [160, 110, 160, 70, 110, 220]);
+  ck.getRange("A:A").setNumberFormat("m/d/yyyy h:mm am/pm"); ck.getRange("B:B").setNumberFormat("@");
+
+  // Rewards rules
+  var rw = makeTab(TABS.rewards, REWARD_COLS, [50, 150, 70, 200, 420]);
+  if (rw.getLastRow() === 1) {
+    var R = [
+      [true, "Every nth visit", 7, "Free HGB Draft Beer", "Seventh heaven! This one's on us."],
+      [true, "On visit #", 25, "Free HGB Four Pack", "25 visits! Take some Hazel Grove home."],
+      [true, "On visit #", 50, "Free HGB Tee Shirt", "Half a century of visits. Wear it proud!"],
+      [true, "On visit #", 100, "Free HGB Hoodie", "Congrats on 100 visits! Enjoy a free HGB hoodie!"],
+      [true, "Birthday", 7, "Free HGB Birthday Beer", "Happy birthday, {first}! Cheers to you."],
+      [true, "Birthday heads-up", 30, "", "Your birthday's coming up! Visit between {start} and {end} for a free birthday beer."]
+    ];
+    rw.getRange(2, 1, R.length, 5).setValues(R);
   }
+  rw.getRange("A2:A50").insertCheckboxes();
+  rw.getRange("B2:B50").setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(Object.keys(TYPE_NAMES).map(function (k) { return TYPE_NAMES[k]; }), true).build());
+  rw.getRange("G1").setValue("How rules work: Every nth visit = reward on every Nth visit. On visit # = once, on that visit. " +
+    "Birthday = within N days before/after the birthday, once a year. Birthday heads-up = a message (no reward) from N days " +
+    "before the birthday until the reward window opens; {start} and {end} fill in the dates. {first} = the member's first name.").setWrap(true);
+  rw.setColumnWidth(7, 380);
 
-  return { evaluate: evaluate, upcoming: upcoming, cycle: cycle, nearestBirthday: nearestBirthday, fill: fill };
-})();
+  // Settings
+  var st = makeTab(TABS.settings, ["Setting", "Value"], [300, 520]);
+  if (st.getLastRow() === 1) {
+    st.getRange(2, 1, 3, 2).setValues([
+      ["Code changes every (minutes)", 10],
+      ["New day starts at (hour, 0-23)", 4],
+      ["Game lobby timeout (minutes)", 10]
+    ]);
+  }
+  var link = SITE_URL + "taproom.html?key=" + props.getProperty("TABLET_KEY");
+  var found = st.getRange(1, 1, st.getLastRow(), 1).getValues().map(function (r) { return r[0]; }).indexOf("Tablet setup link (open once on the tablet; keep private)");
+  if (found < 0) st.appendRow(["Tablet setup link (open once on the tablet; keep private)", link]);
+  else st.getRange(found + 1, 2).setValue(link);
 
+  var msg = "Setup done. Members imported: " + imported + ". Next: Deploy > New deployment > Web app.";
+  console.log(msg); console.log("Tablet link: " + link);
+  return msg;
+}
 
 
 var SITE_URL = "https://stevehartman32.github.io/hazel-grove-rewards/";
@@ -135,6 +127,7 @@ var TYPE_NAMES = { "every": "Every nth visit", "visit": "On visit #", "birthday"
 
 /* ---------------------------------------------------------------- web app */
 function doPost(e) {
+  if (!e || !e.postData) return "doPost is for the website. To set things up, pick setup in the function list and click Run.";
   var out;
   try {
     var req = JSON.parse(e.postData.contents || "{}");
@@ -359,94 +352,101 @@ function readRules() {
   return _rules;
 }
 
-/* =====================================================================
-   ONE-TIME SETUP. Run this once from the Apps Script editor.
-   Creates the four tabs, copies members from the old "users" tab
-   (duplicates left as-is), loads the reward rules, makes the secrets,
-   and writes the tablet link into Settings. Safe to run again: it never
-   overwrites a tab that already has data.
-   ===================================================================== */
-function setup() {
-  var book = ss();
-  var props = PropertiesService.getScriptProperties();
-  if (!props.getProperty("CODE_SECRET")) props.setProperty("CODE_SECRET", Utilities.getUuid() + Utilities.getUuid());
-  if (!props.getProperty("TABLET_KEY")) props.setProperty("TABLET_KEY", Utilities.getUuid().replace(/-/g, ""));
+/* Reward rules engine. Plain JavaScript with no browser code, so the exact
+   same file runs in the Apps Script backend and in the preview/mock mode.
 
-  function makeTab(name, cols, widths) {
-    var sh = book.getSheetByName(name) || book.insertSheet(name);
-    if (sh.getLastRow() === 0) {
-      sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight("bold").setBackground("#2E2B28").setFontColor("#D9DBB2");
-      sh.setFrozenRows(1);
-      (widths || []).forEach(function (w, i) { if (w) sh.setColumnWidth(i + 1, w); });
-    }
-    return sh;
+   A rule (one row of the Rewards tab):
+     { on: true, type: "every" | "visit" | "birthday" | "birthday-headsup",
+       n: 7, reward: "Free HGB Draft Beer", message: "Seventh heaven!" }
+     every            reward on every nth visit
+     visit            reward only on visit number n
+     birthday         reward within n days before/after the birthday, once a year
+     birthday-headsup message only, from n days before the birthday until the
+                      birthday reward window opens (hidden once claimed)        */
+var HGBRules = (function () {
+  var DAY = 86400000;
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function active(rules, type) {
+    return rules.filter(function (r) { return r.on !== false && r.type === type && r.n > 0; });
   }
+  function midnight(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function fmt(d) { return MONTHS[d.getMonth()] + " " + d.getDate(); }
 
-  // Members (+ import from the old "users" tab)
-  var mem = makeTab(TABS.members, MEMBER_COLS, [110, 100, 110, 200, 80, 60, 150, 120, 150, 110, 100, 80, 200]);
-  mem.getRange("A:A").setNumberFormat("@"); mem.getRange("E:E").setNumberFormat("@");
-  mem.getRange("H:H").setNumberFormat("@"); mem.getRange("K:K").setNumberFormat("@");
-  var imported = 0;
-  var old = book.getSheets().filter(function (s) { return s.getName().toLowerCase() === "users"; })[0];
-  if (mem.getLastRow() === 1 && old && old.getLastRow() > 1) {
-    var v = old.getDataRange().getValues(), oh = v[0].map(function (x) { return String(x).trim().toLowerCase(); });
-    var c = function (n) { return oh.indexOf(n); };
-    var rows = v.slice(1).filter(function (r) { return String(r[c("username")]).trim() !== ""; }).map(function (r) {
-      var user = String(r[c("username")]).trim(), digits = cleanPhone(user);
-      var lastStr = String(r[c("last_check_in")] || "").replace(/"/g, ""), last = lastStr ? new Date(lastStr) : "";
-      if (r[c("last_check_in")] instanceof Date) last = r[c("last_check_in")];
-      var row = {};
-      row.Phone = digits.length >= 10 ? digits : user.toLowerCase();       // the one name-style username stays as typed
-      row.First = r[c("first_name")]; row.Last = r[c("last_name")]; row.Email = r[c("email")];
-      row.Birthday = bdayText(r[c("birthday")]); row.Visits = +r[c("check_in_count")] || 0;
-      row["Last Visit"] = last && !isNaN(last) ? last : ""; row["Legacy ID"] = r[c("id")];
-      return MEMBER_COLS.map(function (k) { return row[k] === undefined ? "" : row[k]; });
+  // The birthday occurrence nearest to `today` (last year's, this year's or next year's).
+  function nearestBirthday(bday, today) {
+    var m = /^(\d{1,2})\/(\d{1,2})/.exec(bday || "");
+    if (!m) return null;
+    var t = midnight(today), best = null;
+    [-1, 0, 1].forEach(function (k) {
+      var d = new Date(t.getFullYear() + k, +m[1] - 1, +m[2]);
+      if (!best || Math.abs(d - t) < Math.abs(best - t)) best = d;
     });
-    if (rows.length) mem.getRange(2, 1, rows.length, MEMBER_COLS.length).setValues(rows);
-    imported = rows.length;
+    return best;
   }
-  mem.getRange("G:G").setNumberFormat("m/d/yyyy h:mm am/pm"); mem.getRange("I:I").setNumberFormat("m/d/yyyy");
 
-  // Check-ins log
-  var ck = makeTab(TABS.checkins, CHECKIN_COLS, [160, 110, 160, 70, 110, 220]);
-  ck.getRange("A:A").setNumberFormat("m/d/yyyy h:mm am/pm"); ck.getRange("B:B").setNumberFormat("@");
-
-  // Rewards rules
-  var rw = makeTab(TABS.rewards, REWARD_COLS, [50, 150, 70, 200, 420]);
-  if (rw.getLastRow() === 1) {
-    var R = [
-      [true, "Every nth visit", 7, "Free HGB Draft Beer", "Seventh heaven! This one's on us."],
-      [true, "On visit #", 25, "Free HGB Four Pack", "25 visits! Take some Hazel Grove home."],
-      [true, "On visit #", 50, "Free HGB Tee Shirt", "Half a century of visits. Wear it proud!"],
-      [true, "On visit #", 100, "Free HGB Hoodie", "Congrats on 100 visits! Enjoy a free HGB hoodie!"],
-      [true, "Birthday", 7, "Free HGB Birthday Beer", "Happy birthday, {first}! Cheers to you."],
-      [true, "Birthday heads-up", 30, "", "Your birthday's coming up! Visit between {start} and {end} for a free birthday beer."]
-    ];
-    rw.getRange(2, 1, R.length, 5).setValues(R);
+  function fill(text, vars) {
+    return String(text || "").replace(/\{(\w+)\}/g, function (all, k) { return k in vars ? vars[k] : all; });
   }
-  rw.getRange("A2:A50").insertCheckboxes();
-  rw.getRange("B2:B50").setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(Object.keys(TYPE_NAMES).map(function (k) { return TYPE_NAMES[k]; }), true).build());
-  rw.getRange("G1").setValue("How rules work: Every nth visit = reward on every Nth visit. On visit # = once, on that visit. " +
-    "Birthday = within N days before/after the birthday, once a year. Birthday heads-up = a message (no reward) from N days " +
-    "before the birthday until the reward window opens; {start} and {end} fill in the dates. {first} = the member's first name.").setWrap(true);
-  rw.setColumnWidth(7, 380);
 
-  // Settings
-  var st = makeTab(TABS.settings, ["Setting", "Value"], [300, 520]);
-  if (st.getLastRow() === 1) {
-    st.getRange(2, 1, 3, 2).setValues([
-      ["Code changes every (minutes)", 10],
-      ["New day starts at (hour, 0-23)", 4],
-      ["Game lobby timeout (minutes)", 10]
-    ]);
+  /* Everything that happens on one check-in.
+       visit             the visit number being logged (already counted)
+       member            { first, bday: "MM/DD", bdayClaimYear }
+     Returns rewards earned now, messages to show, the upcoming rewards and
+     bdayClaimYear to save when a birthday reward was given.                   */
+  function evaluate(rules, visit, member, today) {
+    today = today || new Date();
+    var out = { rewards: [], messages: [], upcoming: upcoming(rules, visit, 3), cycle: cycle(rules), bdayClaimYear: null };
+    var vars = { first: member.first || "", visit: visit };
+
+    active(rules, "every").forEach(function (r) {
+      if (visit % r.n === 0) out.rewards.push({ kind: "every", reward: r.reward, message: fill(r.message, vars) });
+    });
+    active(rules, "visit").forEach(function (r) {
+      if (visit === r.n) out.rewards.push({ kind: "visit", reward: r.reward, message: fill(r.message, vars) });
+    });
+
+    var bd = nearestBirthday(member.bday, today);
+    if (bd) {
+      var days = Math.round((bd - midnight(today)) / DAY);       // + = birthday ahead, - = past
+      var claimed = String(member.bdayClaimYear || "") === String(bd.getFullYear());
+      var win = 0;
+      active(rules, "birthday").forEach(function (r) {
+        win = Math.max(win, r.n);
+        if (!claimed && Math.abs(days) <= r.n) {
+          out.rewards.push({ kind: "birthday", reward: r.reward, message: fill(r.message, vars) });
+          out.bdayClaimYear = bd.getFullYear();
+          claimed = true;
+        }
+      });
+      active(rules, "birthday-headsup").forEach(function (r) {
+        if (!claimed && days > win && days <= r.n) {
+          var start = new Date(bd.getTime() - win * DAY), end = new Date(bd.getTime() + win * DAY);
+          out.messages.push({ kind: "birthday-headsup",
+            message: fill(r.message, { first: vars.first, start: fmt(start), end: fmt(end), days: days }) });
+        }
+      });
+    }
+    return out;
   }
-  var link = SITE_URL + "taproom.html?key=" + props.getProperty("TABLET_KEY");
-  var found = st.getRange(1, 1, st.getLastRow(), 1).getValues().map(function (r) { return r[0]; }).indexOf("Tablet setup link (open once on the tablet; keep private)");
-  if (found < 0) st.appendRow(["Tablet setup link (open once on the tablet; keep private)", link]);
-  else st.getRange(found + 1, 2).setValue(link);
 
-  var msg = "Setup done. Members imported: " + imported + ". Next: Deploy > New deployment > Web app.";
-  console.log(msg); console.log("Tablet link: " + link);
-  return msg;
-}
+  // The next few reward visits after `visit` (each visit listed once).
+  function upcoming(rules, visit, count) {
+    var list = [], horizon = visit + 400;
+    for (var v = visit + 1; v <= horizon && list.length < count; v++) {
+      var here = [];
+      active(rules, "visit").forEach(function (r) { if (r.n === v) here.push(r.reward); });
+      active(rules, "every").forEach(function (r) { if (v % r.n === 0) here.push(r.reward); });
+      if (here.length) list.push({ visit: v, rewards: here, inVisits: v - visit });
+    }
+    return list;
+  }
+
+  // Punch-card size: the smallest "every" rule (7 by default).
+  function cycle(rules) {
+    var ns = active(rules, "every").map(function (r) { return r.n; });
+    return ns.length ? Math.min.apply(null, ns) : 7;
+  }
+
+  return { evaluate: evaluate, upcoming: upcoming, cycle: cycle, nearestBirthday: nearestBirthday, fill: fill };
+})();

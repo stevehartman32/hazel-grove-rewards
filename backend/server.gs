@@ -24,6 +24,99 @@
    one member row (TextFinder) and writes at most two rows.
    ===================================================================== */
 
+/* =====================================================================
+   ONE-TIME SETUP. Run this once from the Apps Script editor.
+   Creates the four tabs, copies members from the old "users" tab
+   (duplicates left as-is), loads the reward rules, makes the secrets,
+   and writes the tablet link into Settings. Safe to run again: it never
+   overwrites a tab that already has data.
+   ===================================================================== */
+function setup() {
+  var book = ss();
+  var props = PropertiesService.getScriptProperties();
+  if (!props.getProperty("CODE_SECRET")) props.setProperty("CODE_SECRET", Utilities.getUuid() + Utilities.getUuid());
+  if (!props.getProperty("TABLET_KEY")) props.setProperty("TABLET_KEY", Utilities.getUuid().replace(/-/g, ""));
+
+  function makeTab(name, cols, widths) {
+    var sh = book.getSheetByName(name) || book.insertSheet(name);
+    if (sh.getLastRow() === 0) {
+      sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight("bold").setBackground("#2E2B28").setFontColor("#D9DBB2");
+      sh.setFrozenRows(1);
+      (widths || []).forEach(function (w, i) { if (w) sh.setColumnWidth(i + 1, w); });
+    }
+    return sh;
+  }
+
+  // Members (+ import from the old "users" tab)
+  var mem = makeTab(TABS.members, MEMBER_COLS, [110, 100, 110, 200, 80, 60, 150, 120, 150, 110, 100, 80, 200]);
+  mem.getRange("A:A").setNumberFormat("@"); mem.getRange("E:E").setNumberFormat("@");
+  mem.getRange("H:H").setNumberFormat("@"); mem.getRange("K:K").setNumberFormat("@");
+  var imported = 0;
+  var old = book.getSheets().filter(function (s) { return s.getName().toLowerCase() === "users"; })[0];
+  if (mem.getLastRow() === 1 && old && old.getLastRow() > 1) {
+    var v = old.getDataRange().getValues(), oh = v[0].map(function (x) { return String(x).trim().toLowerCase(); });
+    var c = function (n) { return oh.indexOf(n); };
+    var rows = v.slice(1).filter(function (r) { return String(r[c("username")]).trim() !== ""; }).map(function (r) {
+      var user = String(r[c("username")]).trim(), digits = cleanPhone(user);
+      var lastStr = String(r[c("last_check_in")] || "").replace(/"/g, ""), last = lastStr ? new Date(lastStr) : "";
+      if (r[c("last_check_in")] instanceof Date) last = r[c("last_check_in")];
+      var row = {};
+      row.Phone = digits.length >= 10 ? digits : user.toLowerCase();       // the one name-style username stays as typed
+      row.First = r[c("first_name")]; row.Last = r[c("last_name")]; row.Email = r[c("email")];
+      row.Birthday = bdayText(r[c("birthday")]); row.Visits = +r[c("check_in_count")] || 0;
+      row["Last Visit"] = last && !isNaN(last) ? last : ""; row["Legacy ID"] = r[c("id")];
+      return MEMBER_COLS.map(function (k) { return row[k] === undefined ? "" : row[k]; });
+    });
+    if (rows.length) mem.getRange(2, 1, rows.length, MEMBER_COLS.length).setValues(rows);
+    imported = rows.length;
+  }
+  mem.getRange("G:G").setNumberFormat("m/d/yyyy h:mm am/pm"); mem.getRange("I:I").setNumberFormat("m/d/yyyy");
+
+  // Check-ins log
+  var ck = makeTab(TABS.checkins, CHECKIN_COLS, [160, 110, 160, 70, 110, 220]);
+  ck.getRange("A:A").setNumberFormat("m/d/yyyy h:mm am/pm"); ck.getRange("B:B").setNumberFormat("@");
+
+  // Rewards rules
+  var rw = makeTab(TABS.rewards, REWARD_COLS, [50, 150, 70, 200, 420]);
+  if (rw.getLastRow() === 1) {
+    var R = [
+      [true, "Every nth visit", 7, "Free HGB Draft Beer", "Seventh heaven! This one's on us."],
+      [true, "On visit #", 25, "Free HGB Four Pack", "25 visits! Take some Hazel Grove home."],
+      [true, "On visit #", 50, "Free HGB Tee Shirt", "Half a century of visits. Wear it proud!"],
+      [true, "On visit #", 100, "Free HGB Hoodie", "Congrats on 100 visits! Enjoy a free HGB hoodie!"],
+      [true, "Birthday", 7, "Free HGB Birthday Beer", "Happy birthday, {first}! Cheers to you."],
+      [true, "Birthday heads-up", 30, "", "Your birthday's coming up! Visit between {start} and {end} for a free birthday beer."]
+    ];
+    rw.getRange(2, 1, R.length, 5).setValues(R);
+  }
+  rw.getRange("A2:A50").insertCheckboxes();
+  rw.getRange("B2:B50").setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(Object.keys(TYPE_NAMES).map(function (k) { return TYPE_NAMES[k]; }), true).build());
+  rw.getRange("G1").setValue("How rules work: Every nth visit = reward on every Nth visit. On visit # = once, on that visit. " +
+    "Birthday = within N days before/after the birthday, once a year. Birthday heads-up = a message (no reward) from N days " +
+    "before the birthday until the reward window opens; {start} and {end} fill in the dates. {first} = the member's first name.").setWrap(true);
+  rw.setColumnWidth(7, 380);
+
+  // Settings
+  var st = makeTab(TABS.settings, ["Setting", "Value"], [300, 520]);
+  if (st.getLastRow() === 1) {
+    st.getRange(2, 1, 3, 2).setValues([
+      ["Code changes every (minutes)", 10],
+      ["New day starts at (hour, 0-23)", 4],
+      ["Game lobby timeout (minutes)", 10]
+    ]);
+  }
+  var link = SITE_URL + "taproom.html?key=" + props.getProperty("TABLET_KEY");
+  var found = st.getRange(1, 1, st.getLastRow(), 1).getValues().map(function (r) { return r[0]; }).indexOf("Tablet setup link (open once on the tablet; keep private)");
+  if (found < 0) st.appendRow(["Tablet setup link (open once on the tablet; keep private)", link]);
+  else st.getRange(found + 1, 2).setValue(link);
+
+  var msg = "Setup done. Members imported: " + imported + ". Next: Deploy > New deployment > Web app.";
+  console.log(msg); console.log("Tablet link: " + link);
+  return msg;
+}
+
+
 var SITE_URL = "https://stevehartman32.github.io/hazel-grove-rewards/";
 var TABS = { members: "Members", checkins: "Check-ins", rewards: "Rewards", settings: "Settings" };
 var MEMBER_COLS = ["Phone", "First", "Last", "Email", "Birthday", "Visits", "Last Visit", "Last Check-in Day",
@@ -34,6 +127,7 @@ var TYPE_NAMES = { "every": "Every nth visit", "visit": "On visit #", "birthday"
 
 /* ---------------------------------------------------------------- web app */
 function doPost(e) {
+  if (!e || !e.postData) return "doPost is for the website. To set things up, pick setup in the function list and click Run.";
   var out;
   try {
     var req = JSON.parse(e.postData.contents || "{}");
@@ -256,96 +350,4 @@ function readRules() {
     })
     .filter(function (r) { return r.type; });
   return _rules;
-}
-
-/* =====================================================================
-   ONE-TIME SETUP. Run this once from the Apps Script editor.
-   Creates the four tabs, copies members from the old "users" tab
-   (duplicates left as-is), loads the reward rules, makes the secrets,
-   and writes the tablet link into Settings. Safe to run again: it never
-   overwrites a tab that already has data.
-   ===================================================================== */
-function setup() {
-  var book = ss();
-  var props = PropertiesService.getScriptProperties();
-  if (!props.getProperty("CODE_SECRET")) props.setProperty("CODE_SECRET", Utilities.getUuid() + Utilities.getUuid());
-  if (!props.getProperty("TABLET_KEY")) props.setProperty("TABLET_KEY", Utilities.getUuid().replace(/-/g, ""));
-
-  function makeTab(name, cols, widths) {
-    var sh = book.getSheetByName(name) || book.insertSheet(name);
-    if (sh.getLastRow() === 0) {
-      sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight("bold").setBackground("#2E2B28").setFontColor("#D9DBB2");
-      sh.setFrozenRows(1);
-      (widths || []).forEach(function (w, i) { if (w) sh.setColumnWidth(i + 1, w); });
-    }
-    return sh;
-  }
-
-  // Members (+ import from the old "users" tab)
-  var mem = makeTab(TABS.members, MEMBER_COLS, [110, 100, 110, 200, 80, 60, 150, 120, 150, 110, 100, 80, 200]);
-  mem.getRange("A:A").setNumberFormat("@"); mem.getRange("E:E").setNumberFormat("@");
-  mem.getRange("H:H").setNumberFormat("@"); mem.getRange("K:K").setNumberFormat("@");
-  var imported = 0;
-  var old = book.getSheets().filter(function (s) { return s.getName().toLowerCase() === "users"; })[0];
-  if (mem.getLastRow() === 1 && old && old.getLastRow() > 1) {
-    var v = old.getDataRange().getValues(), oh = v[0].map(function (x) { return String(x).trim().toLowerCase(); });
-    var c = function (n) { return oh.indexOf(n); };
-    var rows = v.slice(1).filter(function (r) { return String(r[c("username")]).trim() !== ""; }).map(function (r) {
-      var user = String(r[c("username")]).trim(), digits = cleanPhone(user);
-      var lastStr = String(r[c("last_check_in")] || "").replace(/"/g, ""), last = lastStr ? new Date(lastStr) : "";
-      if (r[c("last_check_in")] instanceof Date) last = r[c("last_check_in")];
-      var row = {};
-      row.Phone = digits.length >= 10 ? digits : user.toLowerCase();       // the one name-style username stays as typed
-      row.First = r[c("first_name")]; row.Last = r[c("last_name")]; row.Email = r[c("email")];
-      row.Birthday = bdayText(r[c("birthday")]); row.Visits = +r[c("check_in_count")] || 0;
-      row["Last Visit"] = last && !isNaN(last) ? last : ""; row["Legacy ID"] = r[c("id")];
-      return MEMBER_COLS.map(function (k) { return row[k] === undefined ? "" : row[k]; });
-    });
-    if (rows.length) mem.getRange(2, 1, rows.length, MEMBER_COLS.length).setValues(rows);
-    imported = rows.length;
-  }
-  mem.getRange("G:G").setNumberFormat("m/d/yyyy h:mm am/pm"); mem.getRange("I:I").setNumberFormat("m/d/yyyy");
-
-  // Check-ins log
-  var ck = makeTab(TABS.checkins, CHECKIN_COLS, [160, 110, 160, 70, 110, 220]);
-  ck.getRange("A:A").setNumberFormat("m/d/yyyy h:mm am/pm"); ck.getRange("B:B").setNumberFormat("@");
-
-  // Rewards rules
-  var rw = makeTab(TABS.rewards, REWARD_COLS, [50, 150, 70, 200, 420]);
-  if (rw.getLastRow() === 1) {
-    var R = [
-      [true, "Every nth visit", 7, "Free HGB Draft Beer", "Seventh heaven! This one's on us."],
-      [true, "On visit #", 25, "Free HGB Four Pack", "25 visits! Take some Hazel Grove home."],
-      [true, "On visit #", 50, "Free HGB Tee Shirt", "Half a century of visits. Wear it proud!"],
-      [true, "On visit #", 100, "Free HGB Hoodie", "Congrats on 100 visits! Enjoy a free HGB hoodie!"],
-      [true, "Birthday", 7, "Free HGB Birthday Beer", "Happy birthday, {first}! Cheers to you."],
-      [true, "Birthday heads-up", 30, "", "Your birthday's coming up! Visit between {start} and {end} for a free birthday beer."]
-    ];
-    rw.getRange(2, 1, R.length, 5).setValues(R);
-  }
-  rw.getRange("A2:A50").insertCheckboxes();
-  rw.getRange("B2:B50").setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(Object.keys(TYPE_NAMES).map(function (k) { return TYPE_NAMES[k]; }), true).build());
-  rw.getRange("G1").setValue("How rules work: Every nth visit = reward on every Nth visit. On visit # = once, on that visit. " +
-    "Birthday = within N days before/after the birthday, once a year. Birthday heads-up = a message (no reward) from N days " +
-    "before the birthday until the reward window opens; {start} and {end} fill in the dates. {first} = the member's first name.").setWrap(true);
-  rw.setColumnWidth(7, 380);
-
-  // Settings
-  var st = makeTab(TABS.settings, ["Setting", "Value"], [300, 520]);
-  if (st.getLastRow() === 1) {
-    st.getRange(2, 1, 3, 2).setValues([
-      ["Code changes every (minutes)", 10],
-      ["New day starts at (hour, 0-23)", 4],
-      ["Game lobby timeout (minutes)", 10]
-    ]);
-  }
-  var link = SITE_URL + "taproom.html?key=" + props.getProperty("TABLET_KEY");
-  var found = st.getRange(1, 1, st.getLastRow(), 1).getValues().map(function (r) { return r[0]; }).indexOf("Tablet setup link (open once on the tablet; keep private)");
-  if (found < 0) st.appendRow(["Tablet setup link (open once on the tablet; keep private)", link]);
-  else st.getRange(found + 1, 2).setValue(link);
-
-  var msg = "Setup done. Members imported: " + imported + ". Next: Deploy > New deployment > Web app.";
-  console.log(msg); console.log("Tablet link: " + link);
-  return msg;
 }
