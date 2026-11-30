@@ -1,3 +1,9 @@
+/**
+ * @OnlyCurrentDoc
+ * Limits this script to the one spreadsheet it's attached to (the
+ * "Loyalty App" sheet). It cannot see, edit, create or delete any of
+ * your other Google Sheets or Drive files.
+ */
 /* =====================================================================
    Hazel Grover Rewards: backend (Google Apps Script, bound to the
    private "Loyalty App" Google Sheet). The public website on GitHub
@@ -341,6 +347,5 @@ function setup() {
 
   var msg = "Setup done. Members imported: " + imported + ". Next: Deploy > New deployment > Web app.";
   console.log(msg); console.log("Tablet link: " + link);
-  try { SpreadsheetApp.getUi().alert(msg); } catch (e) {}
   return msg;
 }
