@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#0D0C0B">
 <title>Join the Game · Hazel Grover Rewards</title>
 <link rel="icon" href="assets/monogram-green.svg">
-<script src="js/theme.js?v=20261130-2"></script>
-<link rel="stylesheet" href="css/hockey.css?v=20261130-2">
+<script src="js/theme.js?v=20261130-3"></script>
+<link rel="stylesheet" href="css/hockey.css?v=20261130-3">
 </head>
 <body>
 <header class="top">
@@ -73,9 +73,9 @@
   <p class="foot">&copy; <span id="yr"></span> Hazel Grove Brewing &middot; Pittsburgh, PA</p>
 </main>
 
-<script src="js/rules.js?v=20261130-2"></script>
-<script src="js/api.js?v=20261130-2"></script>
-<script src="js/fx.js?v=20261130-2"></script>
+<script src="js/rules.js?v=20261130-3"></script>
+<script src="js/api.js?v=20261130-3"></script>
+<script src="js/fx.js?v=20261130-3"></script>
 <script>
   var $ = function (id) { return document.getElementById(id); };
   var token = new URLSearchParams(location.search).get("t"), R = HGB.RETRO, me = HGB.me(), poll = null, host = "";
@@ -160,7 +160,7 @@
     $("title").textContent = R ? "Player 2 ready" : "You're in";
     $("sub").textContent = "Play on " + host + "'s phone.";
     $("inP1").textContent = host; $("inP2").textContent = me.first;
-    $("inLead").textContent = "Grab " + host + "'s phone: you're on the top paddle (red). First to 5 wins. Leave this screen open to see how you did.";
+    $("inLead").textContent = "Grab " + host + "'s phone: you're on the top paddle (red). First to 3 wins. Leave this screen open to see how you did.";
     $("inNote").innerHTML = chance
       ? "<b>" + (R ? "This one counts!" : "This one counts") + "</b>It's your bonus shot for today: win and you score a bonus check-in. Win or lose, after this game it's unlimited practice."
       : "<b>" + (R ? "Practice round" : "Practice round") + "</b>You've used today's bonus shot, but you can play as much as you like. Sharpen up for tomorrow!";

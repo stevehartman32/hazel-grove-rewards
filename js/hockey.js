@@ -1,18 +1,18 @@
 /* HGB Air Hockey: two players, one phone. Player 1 (the checked-in member)
    holds the bottom end, Player 2 the top. Drag your paddle with a thumb;
    both can play at once (multi-touch). The puck is the HGB monogram.
-   First to 5 goals wins.
+   First to 3 goals wins.
 
-   HGBHockey.play({ p1: "SAM", toWin: 5 }) -> Promise resolving to 1, 2, or 0 (quit). */
+   HGBHockey.play({ p1: "SAM", toWin: 3 }) -> Promise resolving to 1, 2, or 0 (quit). */
 var HGBHockey = (function () {
   var W = 240, H = 420;                 // low-res playfield, scaled up with crisp pixels
   var WALL = 6, GOAL = 100;             // wall thickness, goal mouth width
-  var PUCK_R = 13, PAD_R = 19, MAX_V = 520, FRICTION = 0.35;   // px, px/s, fraction of speed lost per second
+  var PUCK_R = 13, PAD_R = 19, MAX_V = 520, FRICTION = 0.35, PUCK_SPEED = 1.25;   // px, px/s, fraction of speed lost per second, puck pace multiplier
   var COL = { bg: "#0D0C0B", wall: "#6E7062", line: "#2c2a25", p1: "#D9DBB2", p2: "#E2493E", yellow: "#EFCB69", cream: "#F7EFE2" };
 
   function play(opts) {
     opts = opts || {};
-    var toWin = opts.toWin || 5;
+    var toWin = opts.toWin || 3;
     return new Promise(function (resolve) {
       /* ---------- DOM ---------- */
       var wrap = document.createElement("div");
@@ -89,7 +89,7 @@ var HGBHockey = (function () {
         });
         if (phase !== "play") return;
 
-        puck.x += puck.vx * dt; puck.y += puck.vy * dt;
+        puck.x += puck.vx * dt * PUCK_SPEED; puck.y += puck.vy * dt * PUCK_SPEED;
         var f = Math.pow(1 - FRICTION, dt); puck.vx *= f; puck.vy *= f;
 
         // side walls
