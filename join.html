@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#0D0C0B">
 <title>Join the Game · Hazel Grover Rewards</title>
 <link rel="icon" href="assets/monogram-green.svg">
-<script src="js/theme.js?v=20261129-12"></script>
-<link rel="stylesheet" href="css/hockey.css?v=20261129-12">
+<script src="js/theme.js?v=20261129-14"></script>
+<link rel="stylesheet" href="css/hockey.css?v=20261129-14">
 </head>
 <body>
 <header class="top">
@@ -50,7 +50,7 @@
         <input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" aria-label="4-digit check-in code">
         <div class="boxes"><div class="box"></div><div class="box"></div><div class="box"></div><div class="box"></div></div>
       </div>
-      <small class="marquee"><span>It's on the screen by the register and changes every few minutes.</span></small>
+      <small class="marquee" data-text="It's on the screen by the register and changes every few minutes."></small>
     </div>
     <div class="error" id="checkErr"></div>
     <div class="actions"><button class="btn" id="checkGo" type="button" data-retro="Check in + play">Check in and play</button></div>
@@ -66,23 +66,23 @@
     </div>
     <p class="lead" id="inLead"></p>
     <div class="note hidden" id="inReward"></div>
-    <div class="note hidden" id="inNote"><b>Bonus already scored today</b>You've had today's bonus, but glory is unlimited. Play anyway!</div>
+    <div class="note" id="inNote"></div>
     <div class="waiting">Game in progress<span class="dots"></span></div>
   </section>
 
   <p class="foot">&copy; <span id="yr"></span> Hazel Grove Brewing &middot; Pittsburgh, PA</p>
 </main>
 
-<script src="js/rules.js?v=20261129-12"></script>
-<script src="js/api.js?v=20261129-12"></script>
-<script src="js/fx.js?v=20261129-12"></script>
+<script src="js/rules.js?v=20261129-14"></script>
+<script src="js/api.js?v=20261129-14"></script>
+<script src="js/fx.js?v=20261129-14"></script>
 <script>
   var $ = function (id) { return document.getElementById(id); };
   var token = new URLSearchParams(location.search).get("t"), R = HGB.RETRO, me = HGB.me(), poll = null, host = "";
   $("yr").textContent = new Date().getFullYear();
   HGB.previewFlag();
   var VIEWS = ["msgView", "whoView", "checkView", "inView"];
-  function only(id) { VIEWS.forEach(function (v) { $(v).classList.toggle("hidden", v !== id); }); HGB.retroText($(id)); scrollTo(0, 0); }
+  function only(id) { VIEWS.forEach(function (v) { $(v).classList.toggle("hidden", v !== id); }); HGB.retroText($(id)); HGB.marquees($(id)); scrollTo(0, 0); }
   function message(kicker, title, text, buttons) {
     $("msgKicker").textContent = kicker; $("msgTitle").textContent = title; $("msgText").textContent = text;
     $("msgActions").innerHTML = (buttons || []).map(function (b, i) {
@@ -101,7 +101,7 @@
   /* ---------- try to join; every "no" gets a friendly way forward ---------- */
   function join(phone) {
     HGB.call("joinGame", { token: token, phone: phone }).then(function (r) {
-      if (r.ok) { HGB.remember(r.member); me = HGB.me(); host = r.host; return waiting(r.bonusUsed); }
+      if (r.ok) { HGB.remember(r.member); me = HGB.me(); host = r.host; return waiting(r.p2Chance); }
       switch (r.error) {
         case "unknown":
           return message(R ? "A new challenger!" : "New challenger", R ? "Welcome, player 2!" : "Let's get you in the game",
@@ -156,30 +156,33 @@
   }
 
   /* ---------- joined: watch for the result (and rematches) ---------- */
-  function waiting(bonusUsed) {
+  function waiting(chance) {
     $("title").textContent = R ? "Player 2 ready" : "You're in";
     $("sub").textContent = "Play on " + host + "'s phone.";
     $("inP1").textContent = host; $("inP2").textContent = me.first;
-    $("inLead").textContent = "Grab " + host + "'s phone: you're on the top paddle (red). First to 5 wins a bonus check-in. Leave this screen open to see how you did.";
-    $("inNote").classList.toggle("hidden", !bonusUsed);
+    $("inLead").textContent = "Grab " + host + "'s phone: you're on the top paddle (red). First to 5 wins. Leave this screen open to see how you did.";
+    $("inNote").innerHTML = chance
+      ? "<b>" + (R ? "This one counts!" : "This one counts") + "</b>It's your bonus shot for today: win and you score a bonus check-in. Win or lose, after this game it's unlimited practice."
+      : "<b>" + (R ? "Practice round" : "Practice round") + "</b>You've used today's bonus shot, but you can play as much as you like. Sharpen up for tomorrow!";
     only("inView");
     clearInterval(poll);
     poll = setInterval(function () {
       HGB.call("gameStatus", { token: token }).then(function (st) {
         if (!st.ok) return;
-        if (st.next) { token = st.next; history.replaceState(null, "", "join.html?t=" + encodeURIComponent(token)); return waiting(false); }
+        if (st.next) { token = st.next; history.replaceState(null, "", "join.html?t=" + encodeURIComponent(token)); return waiting(st.p2Chance); }
         if (!st.result) return;
         clearInterval(poll); poll = setInterval(function () {      // keep an eye out for a rematch
           HGB.call("gameStatus", { token: token }).then(function (s2) {
             if (s2.ok && s2.next) {
               clearInterval(poll); token = s2.next; history.replaceState(null, "", "join.html?t=" + encodeURIComponent(token));
-              HGB.toast(R ? "REMATCH! You're still player 2." : "Rematch! You're still player 2.", 3000); waiting(false);
+              HGB.toast(R ? "REMATCH! You're still player 2." : "Rematch! You're still player 2.", 3000); waiting(s2.p2Chance);
             }
           });
         }, 2500);
         var res = st.result;
+        if (res.p2Chance) HGB.markHockey(me.phone);
         $("title").textContent = res.winner === 2 ? (R ? "You win!" : "You won!") : (R ? "Game over" : "Good game");
-        if (res.winner === 2 && res.bonus) {
+        if (res.winner === 2 && res.counted) {
           sessionStorage.setItem("hgb.bonusResult", JSON.stringify(res.bonus));
           if (HGB.today()) HGB.saveToday(Object.assign({}, res.bonus, { bonus: false }));
           if (R) HGB.burst({ y: .3 });
@@ -187,11 +190,12 @@
             "Your bonus check-in is in. That's visit #" + res.bonus.visit + ". Want to defend your title? Ask " + host + " for a rematch.",
             [["See my bonus", "checkin.html?bonus=1"]]);
         } else if (res.winner === 2) {
-          message(R ? "You win!" : "Winner", R ? "Flawless victory!" : "You won, " + me.first + "!",
-            "You already scored today's bonus, so this one goes in the glory column. Come back tomorrow for another shot!", [["My card", "checkin.html"]]);
+          message(R ? "Practice win!" : "Practice win", R ? "Flawless victory!" : "You won, " + me.first + "!",
+            "Today's bonus shot was already used, so this one goes in the glory column. Keep practicing and come back tomorrow for another shot!", [["My card", "checkin.html"]]);
         } else {
           message(R ? "Game over" : "Good game", R ? host.toUpperCase() + " WINS" : host + " takes this one",
-            "Good game! Shake hands, catch your breath, and call a rematch. You can win a bonus check-in once a day.", [["My card", "checkin.html"]]);
+            res.p2Chance ? "Good game! That was your bonus shot for today, but practice is unlimited. Call a rematch and sharpen up for tomorrow."
+                         : "Good game! Shake hands, catch your breath, and call a rematch.", [["My card", "checkin.html"]]);
         }
       });
     }, 2000);

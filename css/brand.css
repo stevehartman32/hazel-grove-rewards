@@ -147,3 +147,4 @@ main { max-width: 460px; margin: 0 auto; padding: 12px 20px 32px; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .retro-only { display: none !important; }
+.hockey-tick { margin-top: 12px; font-family: var(--label); text-transform: uppercase; letter-spacing: .1em; font-size: 13px; color: var(--yellow); }

@@ -121,6 +121,29 @@
   };
   HGB.retroText();
 
+  /* ---------- tickers: text scrolls right to left and repeats after 4 spaces ----------
+     <div class="marquee" data-text="..."></div>. Retro look only; the brand look and
+     reduced-motion phones get the plain text. Call again after changing data-text. */
+  HGB.marquee = function (el) {
+    var text = el.getAttribute("data-text") || "";
+    el.innerHTML = "";
+    var span = document.createElement("span"); el.appendChild(span);
+    if (!RETRO || reduced) { span.textContent = text; el.classList.add("still"); return; }
+    if (!el.offsetParent) { span.textContent = text; return; }        // hidden right now: HGB.marquees() again when shown
+    var unit = text + "    ";
+    span.textContent = unit;
+    var unitW = span.getBoundingClientRect().width || 1, boxW = el.getBoundingClientRect().width || innerWidth;
+    var copies = Math.max(1, Math.ceil(boxW / unitW));                 // enough copies to cover the box
+    var half = new Array(copies + 1).join(unit);
+    span.textContent = half + half;                                   // two identical halves: slide one half's width, loop
+    span.style.animationDuration = (unitW * copies / 45) + "s";        // ~45px per second, whatever the length
+  };
+  HGB.marquees = function (root) { (root || document).querySelectorAll(".marquee[data-text]").forEach(HGB.marquee); };
+  function initMarquees() { HGB.marquees(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initMarquees); else initMarquees();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(initMarquees);   // re-measure once the pixel font loads
+  var mqTimer; addEventListener("resize", function () { clearTimeout(mqTimer); mqTimer = setTimeout(initMarquees, 200); });
+
   /* ---------- misc ---------- */
   HGB.esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   HGB.ordinal = function (n) { var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };

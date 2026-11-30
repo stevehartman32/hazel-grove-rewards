@@ -44,6 +44,9 @@ HGB.saveToday = function (r) {
   var rewards = r.rewards && r.rewards.length ? r.rewards : (prev && prev.day === HGB.dayKey() && prev.phone === r.member.phone ? prev.result.rewards : []);
   HGB.store.set("today", { day: HGB.dayKey(), phone: r.member.phone, result: Object.assign({}, r, { rewards: rewards || [] }) });
 };
+// Phone hockey: remember on this phone when a member has used today's one bonus shot (display only; the backend decides)
+HGB.markHockey = function (phone) { var h = HGB.store.get("hockeyDays") || {}; h[phone] = HGB.dayKey(); HGB.store.set("hockeyDays", h); };
+HGB.hockeyUsed = function (phone) { var h = HGB.store.get("hockeyDays") || {}; return h[phone] === HGB.dayKey(); };
 HGB.today = function () {
   var t = HGB.store.get("today"), me = HGB.me();
   return t && me && t.phone === me.phone && t.day === HGB.dayKey() ? t.result : null;
@@ -90,6 +93,7 @@ HGB.mock = (function () {
   function games() { return HGB.store.get("mockgames") || {}; }
   function saveGames(g) { HGB.store.set("mockgames", g); }
   function checkedInToday(m) { return m && m.lastDay === HGB.dayKey(); }
+  function hasChance(m) { return !!m && m.hockeyDay !== HGB.dayKey(); }     // today's one bonus shot still unused
   var LOBBY_MS = 10 * 60000;          // a game waiting for player 2 expires after 10 minutes
 
   return {
@@ -128,7 +132,9 @@ HGB.mock = (function () {
        joinGame:   player 2 scans in. Must be a member who checked in today, and not player 1.
        gameStatus: both phones poll this: who joined, who won, and any rematch.
        gameResult: player 1's phone reports the winner; the winner gets a bonus check-in
-                   (one bonus per player per day). (The real backend signs the tokens.)          */
+                   Each player gets ONE bonus chance per day: their first finished game
+                   counts, win or lose. After that, games are unlimited practice.
+                   (The real backend signs the tokens.)                                         */
     newGame: function (f) {
       var d = db(), host = d[HGB.digits(f.phone)], g = games();
       if (!checkedInToday(host)) return { ok: false, error: "not-checked-in", message: "Check in first, then challenge a friend!" };
@@ -136,7 +142,7 @@ HGB.mock = (function () {
       g[id] = { host: host.phone, hostFirst: host.first, day: HGB.dayKey(), created: Date.now(), p2: null, p2First: "", result: null, next: null };
       if (prev && prev.host === host.phone && prev.p2 && prev.result) { g[id].p2 = prev.p2; g[id].p2First = prev.p2First; prev.next = id; }
       saveGames(g);
-      return { ok: true, token: id, p2First: g[id].p2First };
+      return { ok: true, token: id, p2First: g[id].p2First, p1Chance: hasChance(host), p2Chance: g[id].p2 ? hasChance(d[g[id].p2]) : null };
     },
     joinGame: function (f) {
       var d = db(), g = games(), game = g[f.token], phone = HGB.digits(f.phone), m = d[phone];
@@ -147,21 +153,26 @@ HGB.mock = (function () {
       if (!m) return { ok: false, error: "unknown", host: game.hostFirst, message: "New challenger! Grab a free Hazel Grover account and you're in." };
       if (!checkedInToday(m)) return { ok: false, error: "not-checked-in", first: m.first, host: game.hostFirst, message: "Almost there, " + m.first + "! Check in with today's code from the taproom screen and you're in the game." };
       game.p2 = phone; game.p2First = m.first; saveGames(g);
-      return { ok: true, host: game.hostFirst, member: { phone: m.phone, first: m.first }, bonusUsed: m.bonusDay === HGB.dayKey() };
+      return { ok: true, host: game.hostFirst, member: { phone: m.phone, first: m.first }, p2Chance: hasChance(m) };
     },
     gameStatus: function (f) {
-      var game = games()[f.token];
+      var game = games()[f.token], d = db();
       if (!game) return { ok: false, error: "expired" };
       return { ok: true, p2First: game.p2First, joined: !!game.p2, result: game.result, next: game.next, hostFirst: game.hostFirst,
+               p1Chance: hasChance(d[game.host]), p2Chance: game.p2 ? hasChance(d[game.p2]) : null,
                expired: !game.p2 && Date.now() - game.created > LOBBY_MS };
     },
     gameResult: function (f) {
       var g = games(), game = g[f.token], d = db();
       if (!game || !game.p2 || game.host !== HGB.digits(f.phone)) return { ok: false, error: "game", message: "Hmm, that game got lost. Start a new one!" };
       if (game.result) return Object.assign({ ok: true }, game.result);
-      var winPhone = f.winner === 1 ? game.host : game.p2, m = d[winPhone], res = { winner: f.winner, winnerFirst: m.first };
-      if (m.bonusDay === HGB.dayKey()) res.bonusUsed = true;
-      else { m.bonusDay = HGB.dayKey(); res.bonus = addVisit(d, m, { bonus: true }); }
+      var h = d[game.host], p2 = d[game.p2], m = f.winner === 1 ? h : p2;
+      var res = { winner: f.winner, winnerFirst: m.first, p1Chance: hasChance(h), p2Chance: hasChance(p2) };
+      res.counted = f.winner === 1 ? res.p1Chance : res.p2Chance;           // did the winner still have today's shot?
+      // this game uses up today's shot for anyone who still had one, win or lose
+      if (res.p1Chance) h.hockeyDay = HGB.dayKey();
+      if (res.p2Chance) p2.hockeyDay = HGB.dayKey();
+      if (res.counted) res.bonus = addVisit(d, m, { bonus: true }); else save(d);
       game.result = res; saveGames(g);
       return Object.assign({ ok: true }, res);
     },

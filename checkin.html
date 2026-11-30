@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#2E2B28">
 <title>Check In · Hazel Grover Rewards</title>
 <link rel="icon" href="assets/monogram-green.svg">
-<script src="js/theme.js?v=20261129-12"></script>
-<link rel="stylesheet" href="css/hockey.css?v=20261129-12">
+<script src="js/theme.js?v=20261129-14"></script>
+<link rel="stylesheet" href="css/hockey.css?v=20261129-14">
 </head>
 <body>
 <header class="top">
@@ -34,7 +34,7 @@
         <input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" aria-label="4-digit check-in code">
         <div class="boxes"><div class="box"></div><div class="box"></div><div class="box"></div><div class="box"></div></div>
       </div>
-      <small class="marquee"><span>It's on the screen by the register and changes every few minutes.</span></small>
+      <small class="marquee" data-text="It's on the screen by the register and changes every few minutes."></small>
     </div>
 
     <div class="error" id="err"></div>
@@ -54,6 +54,7 @@
     <div class="cheers" id="cheers"></div>
     <div class="caps" id="caps"></div>
     <div class="quip hidden" id="quip"></div>
+    <div class="marquee hockey-tick hidden" id="hockeyTick"></div>
     <div id="notes"></div>
     <ul class="next-up" id="upcoming"></ul>
     <div class="actions">
@@ -62,7 +63,7 @@
       <button class="btn hidden" id="playGame" type="button" data-retro="2P phone hockey">Play phone hockey</button>
       <a class="btn alt" href="index.html" data-retro="Exit">Done</a>
     </div>
-    <p class="fine hidden" id="gameFine">Challenge a friend (or a soon-to-be friend) who's checked in today to phone hockey. Winner scores a bonus check-in!</p>
+    <p class="fine hidden" id="gameFine">Challenge a friend (or a soon-to-be friend) who's checked in today. Everyone gets one shot at a bonus check-in per day, and practice games are unlimited.</p>
   </section>
 
   <!-- air hockey: find player 2 -->
@@ -81,9 +82,9 @@
   <section class="panel punch hidden" id="vs">
     <div class="visit" data-retro="Challenger approaching!">Challenger found!</div>
     <div class="vs-row">
-      <div class="vs-p p1"><img src="assets/px-mono-sage.png" alt=""><span id="vsP1"></span></div>
+      <div class="vs-p p1"><img src="assets/px-mono-sage.png" alt=""><span id="vsP1"></span><em class="vs-tag" id="vsT1"></em></div>
       <div class="vs-x">VS</div>
-      <div class="vs-p p2"><img src="assets/px-mono-red.png" alt=""><span id="vsP2"></span></div>
+      <div class="vs-p p2"><img src="assets/px-mono-red.png" alt=""><span id="vsP2"></span><em class="vs-tag" id="vsT2"></em></div>
     </div>
     <p class="lead" id="vsHow"></p>
     <div class="actions"><button class="btn blink" id="vsStart" type="button" data-retro="Press start">Start game</button></div>
@@ -103,11 +104,11 @@
   <p class="foot">&copy; <span id="yr"></span> Hazel Grove Brewing &middot; Pittsburgh, PA</p>
 </main>
 
-<script src="js/rules.js?v=20261129-12"></script>
-<script src="js/api.js?v=20261129-12"></script>
-<script src="js/fx.js?v=20261129-12"></script>
-<script src="js/qr.js?v=20261129-12"></script>
-<script src="js/hockey.js?v=20261129-12"></script>
+<script src="js/rules.js?v=20261129-14"></script>
+<script src="js/api.js?v=20261129-14"></script>
+<script src="js/fx.js?v=20261129-14"></script>
+<script src="js/qr.js?v=20261129-14"></script>
+<script src="js/hockey.js?v=20261129-14"></script>
 <script>
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search), R = HGB.RETRO;
@@ -259,9 +260,14 @@
     if (jt) $("joinBack").href = "join.html?t=" + encodeURIComponent(jt);
     $("playGame").classList.toggle("hidden", !canPlay);
     $("gameFine").classList.toggle("hidden", !canPlay);
+    $("hockeyTick").classList.toggle("hidden", !canPlay);
+    if (canPlay) $("hockeyTick").setAttribute("data-text", HGB.hockeyUsed(me.phone)
+      ? "Bonus shot used today. Play 2P phone hockey anytime to sharpen your skills for tomorrow!"
+      : "Play 2P phone hockey for a chance at a bonus check-in!");
 
     HGB.retroText($("punchView"));
     $("punchView").classList.remove("hidden");
+    HGB.marquees($("punchView"));
   }
 
   /* ---------- air hockey: find another checked-in player, then play on this phone ---------- */
@@ -273,7 +279,7 @@
   function openLobby(rematchOf) {
     HGB.call("newGame", { phone: me.phone, rematch: rematchOf || "" }).then(function (g) {
       if (!g.ok) return HGB.toast(g.message, 4200);
-      game = { token: g.token, p2First: g.p2First };
+      game = { token: g.token, p2First: g.p2First, p1Chance: g.p1Chance, p2Chance: g.p2Chance };
       if (g.p2First) return showVs();                         // rematch: same player 2, no rescan
       $("lobbyP1").textContent = (R ? "Player 1: " : "") + me.first;
       $("lobbyQr").innerHTML = HGBQR.svg(joinUrl(g.token));
@@ -285,14 +291,18 @@
       poll = setInterval(function () {
         HGB.call("gameStatus", { token: game.token }).then(function (st) {
           if (!st.ok || st.expired) { stopPoll(); HGB.toast("Nobody joined in time. Try again when you've found a challenger!", 4200); backToCard(); return; }
-          if (st.joined) { stopPoll(); game.p2First = st.p2First; showVs(); }
+          if (st.joined) { stopPoll(); game.p2First = st.p2First; game.p2Chance = st.p2Chance; showVs(); }
         });
       }, 2000);
     });
   }
   function showVs() {
     $("vsP1").textContent = me.first; $("vsP2").textContent = game.p2First;
-    $("vsHow").textContent = me.first + " takes the bottom paddle, " + game.p2First + " takes the top. First to 5 wins a bonus check-in!";
+    var tag = function (c) { return c ? (R ? "Bonus shot" : "Playing for the bonus") : "Practice"; };
+    $("vsT1").textContent = tag(game.p1Chance); $("vsT1").className = "vs-tag" + (game.p1Chance ? " live" : "");
+    $("vsT2").textContent = tag(game.p2Chance); $("vsT2").className = "vs-tag" + (game.p2Chance ? " live" : "");
+    $("vsHow").textContent = me.first + " takes the bottom paddle, " + game.p2First + " takes the top. First to 5 wins. " +
+      (game.p1Chance || game.p2Chance ? "This game counts as today's bonus shot for anyone marked BONUS SHOT, win or lose." : "Practice round: no bonus on the line, just glory.");
     $("title").textContent = R ? "Get ready!" : "Game on";
     only("vs");
   }
@@ -301,18 +311,21 @@
       if (!winner) { backToCard(); return; }
       HGB.call("gameResult", { phone: me.phone, token: game.token, winner: winner }).then(function (res) {
         if (!res.ok) { HGB.toast(res.message, 4200); backToCard(); return; }
-        if (winner === 1) {
-          if (res.bonusUsed) { HGB.toast("You win! You already got today's bonus, so this one's for bragging rights.", 4800); backToCard(); return; }
+        if (res.p1Chance) HGB.markHockey(me.phone);
+        game.p1Chance = false; game.p2Chance = false;          // a rematch is practice for both
+        if (winner === 1 && res.counted) {
           if (HGB.today()) HGB.saveToday(Object.assign({}, res.bonus, { bonus: false }));
           show(res.bonus);
-        } else {
-          $("p2winTitle").textContent = R ? game.p2First.toUpperCase() + " WINS!" : game.p2First + " wins!";
-          $("p2winMsg").textContent = res.bonusUsed
-            ? game.p2First + " already got a bonus today, so this one's for glory. Rematch?"
-            : game.p2First + "'s bonus check-in just landed on their phone. Want revenge? Hit rematch!";
-          $("title").textContent = R ? "Game over" : "Good game";
-          only("p2win");
+          return;
         }
+        var wName = winner === 1 ? me.first : game.p2First, msg;
+        if (winner === 1) msg = "Practice win! Your bonus shot for today is already used, but those skills are getting sharp. Run it back?";
+        else if (res.counted) msg = game.p2First + "'s bonus check-in just landed on their phone." + (res.p1Chance ? " That was your bonus shot for today, " + me.first + ", but practice is unlimited. Rematch?" : " Want revenge? Hit rematch!");
+        else msg = "Practice win for " + game.p2First + "." + (res.p1Chance ? " That was your bonus shot for today, " + me.first + ". Practice up for tomorrow!" : " No bonus on the line, just glory. Rematch?");
+        $("p2winTitle").textContent = R ? wName.toUpperCase() + " WINS!" : wName + " wins!";
+        $("p2winMsg").textContent = msg;
+        $("title").textContent = R ? "Game over" : "Good game";
+        only("p2win");
       });
     });
   }

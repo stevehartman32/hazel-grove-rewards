@@ -123,11 +123,12 @@ main { max-width: 460px; margin: 0 auto; padding: 10px 18px 32px; }
 .ticket + .ticket { margin-top: 16px; }
 .ticket .seal { width: 96px; height: 48px; display: block; margin: 0 auto 6px; image-rendering: pixelated; }
 
-/* scrolling ticker text, right to left (e.g. under the check-in code boxes) */
-.marquee { overflow: hidden; white-space: nowrap; }
-.marquee span { display: inline-block; padding-left: 100%; animation: marquee 11s linear infinite; }
-@keyframes marquee { to { transform: translateX(-100%); } }
-@media (prefers-reduced-motion: reduce) { .marquee { white-space: normal; } .marquee span { padding-left: 0; } }
+/* scrolling ticker text, right to left, repeating after 4 spaces (built by HGB.marquee) */
+.marquee { overflow: hidden; white-space: nowrap; display: block; }
+.marquee span { display: inline-block; white-space: pre; animation: marquee 20s linear infinite; }
+.marquee.still { white-space: normal; } .marquee.still span { white-space: normal; animation: none; }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.hockey-tick { margin-top: 12px; padding: 7px 0; background: var(--red); color: var(--bg); font-family: var(--pix); font-size: 10px; line-height: 1.4; text-transform: uppercase; }
 
 /* pixel font reads best in capitals */
 .ticket .kicker, .ticket .who, .ticket .show, .next-up .tag, .punch .visit, .slot .num, .note b { text-transform: uppercase; }
