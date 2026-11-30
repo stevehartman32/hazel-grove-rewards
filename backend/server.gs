@@ -37,6 +37,22 @@ function setup() {
   if (!props.getProperty("CODE_SECRET")) props.setProperty("CODE_SECRET", Utilities.getUuid() + Utilities.getUuid());
   if (!props.getProperty("TABLET_KEY")) props.setProperty("TABLET_KEY", Utilities.getUuid().replace(/-/g, ""));
 
+  // Old Replit tabs can share a name with the new ones (sheet names ignore case, so
+  // "rewards" == "Rewards"). Anything with the wrong headers gets renamed out of the way,
+  // and formatting a previous setup run may have added to it is removed. Data is untouched.
+  [[TABS.rewards, REWARD_COLS], [TABS.members, MEMBER_COLS], [TABS.checkins, CHECKIN_COLS], [TABS.settings, ["Setting", "Value"]]].forEach(function (t) {
+    var sh = book.getSheetByName(t[0]);
+    if (!sh || sh.getLastRow() === 0) return;
+    var first = String(sh.getRange(1, 1).getValue()).trim();
+    if (first === t[1][0]) return;                                     // already the new tab
+    var newName = "Old " + sh.getName(), n = 2;
+    while (book.getSheetByName(newName)) newName = "Old " + sh.getName() + " " + n++;
+    sh.setName(newName);
+    sh.getRange(1, 1, Math.max(sh.getMaxRows(), 1), Math.min(sh.getMaxColumns(), 8)).setDataValidation(null);
+    var g1 = sh.getMaxColumns() >= 7 ? sh.getRange("G1") : null;
+    if (g1 && /^How rules work/.test(String(g1.getValue()))) g1.clearContent();
+  });
+
   function makeTab(name, cols, widths) {
     var sh = book.getSheetByName(name) || book.insertSheet(name);
     if (sh.getLastRow() === 0) {
