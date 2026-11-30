@@ -1,0 +1,143 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Backend test (fake Google services)</title>
+<pre id="out">running...</pre>
+<script>
+/* ---------- minimal fakes of the Google Apps Script services Code.gs uses ---------- */
+function colNum(s) { var n = 0; for (var i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64); return n; }
+function FakeSheet(name) { this.name = name; this.data = []; this.formats = {}; }
+FakeSheet.prototype = {
+  getName: function () { return this.name; },
+  getLastRow: function () { return this.data.length; },
+  getLastColumn: function () { return this.data.reduce(function (m, r) { return Math.max(m, r.length); }, 0); },
+  appendRow: function (row) { this.data.push(row.slice()); },
+  setFrozenRows: function () {}, setColumnWidth: function () {},
+  getDataRange: function () { return this.getRange(1, 1, this.getLastRow(), this.getLastColumn()); },
+  getRange: function (r, c, nr, nc) {
+    if (typeof r === "string") {
+      var m = /^([A-Z]+)(\d*)(?::([A-Z]+)(\d*))?$/.exec(r);
+      var c1 = colNum(m[1]), r1 = m[2] ? +m[2] : 1, c2 = m[3] ? colNum(m[3]) : c1, r2 = m[4] ? +m[4] : (m[2] && !m[3] ? r1 : 1000);
+      return new FakeRange(this, r1, c1, r2 - r1 + 1, c2 - c1 + 1);
+    }
+    return new FakeRange(this, r, c, nr || 1, nc || 1);
+  }
+};
+function FakeRange(sh, r, c, nr, nc) { this.sh = sh; this.r = r; this.c = c; this.nr = nr; this.nc = nc; }
+FakeRange.prototype = {
+  getValues: function () {
+    var out = [];
+    for (var i = 0; i < this.nr; i++) { var row = []; for (var j = 0; j < this.nc; j++) { var v = (this.sh.data[this.r - 1 + i] || [])[this.c - 1 + j]; row.push(v === undefined ? "" : v); } out.push(row); }
+    return out;
+  },
+  setValues: function (vals) {
+    for (var i = 0; i < vals.length; i++) { var row = this.sh.data[this.r - 1 + i] = this.sh.data[this.r - 1 + i] || []; for (var j = 0; j < vals[i].length; j++) row[this.c - 1 + j] = vals[i][j]; }
+    for (var k = 0; k < this.sh.data.length; k++) if (!this.sh.data[k]) this.sh.data[k] = [];
+    return this;
+  },
+  setValue: function (v) { return this.setValues([[v]]); },
+  createTextFinder: function (text) {
+    var self = this;
+    return { matchEntireCell: function () { return this; }, findAll: function () {
+      var hits = [];
+      self.getValues().forEach(function (row, i) { if (String(row[0]) === String(text)) hits.push({ getRow: function () { return self.r + i; } }); });
+      return hits;
+    } };
+  },
+  setFontWeight: function () { return this; }, setBackground: function () { return this; }, setFontColor: function () { return this; },
+  setNumberFormat: function () { return this; }, insertCheckboxes: function () { return this; }, setDataValidation: function () { return this; }, setWrap: function () { return this; }
+};
+var book = { sheets: [], getSheetByName: function (n) { return this.sheets.filter(function (s) { return s.name === n; })[0] || null; },
+  insertSheet: function (n) { var s = new FakeSheet(n); this.sheets.push(s); return s; }, getSheets: function () { return this.sheets; } };
+var SpreadsheetApp = { getActiveSpreadsheet: function () { return book; }, getUi: function () { throw new Error("no ui"); },
+  newDataValidation: function () { var b = { requireValueInList: function () { return b; }, build: function () { return {}; } }; return b; } };
+var props = {}, cache = {};
+var PropertiesService = { getScriptProperties: function () { return { getProperty: function (k) { return props[k] || null; }, setProperty: function (k, v) { props[k] = v; } }; } };
+var CacheService = { getScriptCache: function () { return { get: function (k) { return cache[k] || null; }, put: function (k, v) { cache[k] = v; } }; } };
+var LockService = { getScriptLock: function () { return { waitLock: function () {}, releaseLock: function () {} }; } };
+var Session = { getScriptTimeZone: function () { return "America/New_York"; } };
+var ContentService = { MimeType: { JSON: "json" }, createTextOutput: function (s) { return { s: s, setMimeType: function () { return this; } }; } };
+var Utilities = {
+  getUuid: function () { return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function () { return (Math.random() * 16 | 0).toString(16); }); },
+  formatDate: function (d, tz, fmt) {
+    var p = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d), o = {};
+    p.forEach(function (x) { o[x.type] = x.value; });
+    return fmt === "MM/dd" ? o.month + "/" + o.day : o.year + "-" + o.month + "-" + o.day;
+  },
+  computeHmacSha256Signature: function (msg, key) { var h = 2166136261, s = key + "|" + msg, out = []; for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); for (var j = 0; j < 32; j++) { h = Math.imul(h ^ j, 16777619); out.push(((h >>> 0) & 255) - 128); } return out; }
+};
+
+/* ---------- old "users" tab, like the Replit import ---------- */
+var users = book.insertSheet("users");
+users.data = [
+  ["id", "username", "first_name", "birthday", "check_in_count", "last_check_in", "email", "last_name"],
+  [13, "4125551111", "Ann", new Date(2026, 8, 19), 6, '"2026-01-21T03:02:01.254Z"', "ann@example.com", "A"],
+  [14, "412-555-2222 ", "Ben", "02/02", 24, "", "ben@example.com", "B"],
+  [15, "4125552222", "Ben", "02/02", 3, '"2026-11-28T19:41:22.000Z"', "ben2@example.com", "B"],   // duplicate phone, newer visit
+  [16, "bigmark", "Mark", "05/05", 108, "", "mark@example.com", "M"]
+];
+
+var log = [], fails = 0;
+function check(name, cond, extra) { log.push((cond ? "PASS " : "FAIL ") + name + (extra ? "  " + JSON.stringify(extra) : "")); if (!cond) fails++; }
+function call(action, data) { _settings = null; _rules = null; return JSON.parse(doPost({ postData: { contents: JSON.stringify({ action: action, data: data }) } }).s); }
+
+fetch("Code.gs?" + Date.now()).then(function (r) { return r.text(); }).then(function (src) {
+  (0, eval)(src);
+  try {
+    setup();
+    var mem = book.getSheetByName("Members");
+    check("setup imports 4 members", mem.getLastRow() === 5, mem.data.length);
+    check("birthday Date -> MM/dd", mem.data[1][4] === "09/19", mem.data[1][4]);
+    check("phone normalized", mem.data[2][0] === "4125552222", mem.data[2][0]);
+    check("name username kept", mem.data[4][0] === "bigmark");
+    check("rules loaded", call("rules").rules.length === 6);
+    check("tablet link written", book.getSheetByName("Settings").data.some(function (r) { return /taproom\.html\?key=/.test(r[1]); }));
+    setup();
+    check("setup is safe to re-run", mem.getLastRow() === 5);
+
+    var bad = call("code", { key: "nope" });
+    check("code needs tablet key", !bad.ok && bad.error === "tablet");
+    var code = call("code", { key: props.TABLET_KEY });
+    check("tablet gets code", code.ok && /^\d{4}$/.test(code.code), code);
+
+    var r1 = call("register", { phone: "412-555-3333", first: "Cat", last: "C", email: "cat@example.com", bday: "12/25" });
+    check("register", r1.ok && r1.member.phone === "4125553333");
+    check("register duplicate blocked", call("register", { phone: "4125553333", first: "Cat", last: "C", email: "cat@example.com", bday: "12/25" }).error === "exists");
+
+    check("wrong code rejected", call("checkin", { phone: "4125551111", code: "0000" }).error === "code");
+    var c1 = call("checkin", { phone: "4125551111", code: code.code });
+    check("check-in: Ann visit 7 + reward", c1.ok && c1.visit === 7 && c1.rewards.length === 1, { visit: c1.visit, rewards: c1.rewards });
+    check("check-in logged", book.getSheetByName("Check-ins").getLastRow() === 2);
+    var c2 = call("checkin", { phone: "4125551111", code: code.code });
+    check("second check-in same day = already", c2.ok && c2.already && c2.visit === 7);
+    var cb = call("checkin", { phone: "4125552222", code: code.code });
+    check("duplicate phone -> newest entry (Ben 3 -> 4)", cb.ok && cb.visit === 4, cb.visit);
+
+    // phone hockey
+    check("game needs a check-in", call("newGame", { phone: "4125553333" }).error === "not-checked-in");
+    var g = call("newGame", { phone: "4125551111" });
+    check("new game", g.ok && g.token && g.p1Chance === true);
+    check("join: own game", call("joinGame", { token: g.token, phone: "4125551111" }).error === "self");
+    check("join: unknown", call("joinGame", { token: g.token, phone: "4125559999" }).error === "unknown");
+    check("join: not checked in", call("joinGame", { token: g.token, phone: "4125553333" }).error === "not-checked-in");
+    call("checkin", { phone: "4125553333", code: code.code });
+    var j = call("joinGame", { token: g.token, phone: "4125553333" });
+    check("join ok", j.ok && j.p2Chance === true && j.host === "Ann");
+    var st = call("gameStatus", { token: g.token });
+    check("status joined", st.ok && st.joined && st.p2First === "Cat");
+    check("only host can report", !call("gameResult", { token: g.token, phone: "4125553333", winner: 2 }).ok);
+    var res = call("gameResult", { token: g.token, phone: "4125551111", winner: 2 });
+    check("P2 wins her bonus shot", res.ok && res.counted && res.bonus.visit === 2, res);
+    check("result is final", call("gameResult", { token: g.token, phone: "4125551111", winner: 1 }).winner === 2);
+    var g2 = call("newGame", { phone: "4125551111", rematch: g.token });
+    check("rematch keeps P2, both practice", g2.p2First === "Cat" && g2.p1Chance === false && g2.p2Chance === false, g2);
+    check("P2 sees rematch", call("gameStatus", { token: g.token }).next === g2.token);
+    var res2 = call("gameResult", { token: g2.token, phone: "4125551111", winner: 1 });
+    check("practice win: no bonus", res2.ok && !res2.counted && !res2.bonus);
+    var ann = call("lookup", { phone: "4125551111" }).member;
+    check("Ann still 7 visits", ann.visits === 7, ann);
+    check("check-in log rows", book.getSheetByName("Check-ins").getLastRow() === 5, book.getSheetByName("Check-ins").data.map(function (r) { return r[4]; }));
+    check("bad JSON handled", JSON.parse(doPost({ postData: { contents: "{bad" } }).s).error === "server");
+  } catch (e) { log.push("ERROR " + e.stack); fails++; }
+  document.getElementById("out").textContent = (fails ? fails + " FAILED" : "ALL PASSED") + "\n\n" + log.join("\n");
+});
+</script>
