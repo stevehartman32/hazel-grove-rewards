@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Oswald:wght@500;600;700&family=Yellowtail&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <script>window.HGB_OWN_CSS = true;</script>
-<script src="js/theme.js?v=20261130-1"></script>
+<script src="js/theme.js?v=20261130-2"></script>
 <style>
   /* Vertical Galaxy Tab at the register. Everything in vh/vw so it fills any portrait screen. */
   :root { --charcoal: #2E2B28; --sage: #D9DBB2; --green: #307055; --cream: #F7EFE2; --red: #E2493E; --yellow: #EFCB69; --dim: #6E7062; --black: #0D0C0B; }
@@ -95,6 +95,8 @@
   [data-theme="retro"] #bug { position: fixed; left: 0; bottom: 6.4vh; height: 9vh; aspect-ratio: 2 / 1; z-index: 5; pointer-events: none; visibility: hidden; }
   [data-theme="retro"] #bug .car { position: absolute; inset: 0; }
   [data-theme="retro"] #bug img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+  .setup { margin: 2.4vh auto 0; max-width: 80%; padding: 1.6vh 2vh; border: 2px solid currentColor; font-size: 2.2vh; line-height: 1.4; text-align: center; }
+  [data-theme="retro"] .setup { font-family: "VT323", monospace; font-size: 3vh; color: var(--yellow, #f5c542); }
   @keyframes blink { 50% { opacity: 0; } }
 
   #status { position: fixed; left: 1vw; bottom: .5vh; font-size: 1.2vh; opacity: .45; z-index: 3; font-family: sans-serif; }
@@ -117,6 +119,7 @@
     <div class="lbl">Today's check-in code</div>
     <div class="digits" id="digits"><div class="digit">-</div><div class="digit">-</div><div class="digit">-</div><div class="digit">-</div></div>
     <div class="timer"><span id="left">New code soon</span><div class="bar"><i id="bar"></i></div></div>
+    <div class="setup" id="setup" hidden></div>
   </div>
 
   <div class="join">
@@ -140,10 +143,10 @@
 </div>
 <div id="status"></div>
 
-<script src="js/rules.js?v=20261130-1"></script>
-<script src="js/api.js?v=20261130-1"></script>
-<script src="js/fx.js?v=20261130-1"></script>
-<script src="js/qr.js?v=20261130-1"></script>
+<script src="js/rules.js?v=20261130-2"></script>
+<script src="js/api.js?v=20261130-2"></script>
+<script src="js/fx.js?v=20261130-2"></script>
+<script src="js/qr.js?v=20261130-2"></script>
 <script>
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search), R = HGB.RETRO;
@@ -174,8 +177,10 @@
   function load() {
     clearTimeout(timer);
     HGB.call("code", { key: HGB.store.get("tabletKey") }).then(function (r) {
-      if (!r.ok) { $("status").textContent = r.message || "Can't get the code"; timer = setTimeout(load, 15000); return; }
-      $("status").textContent = HGB.PREVIEW ? "Preview mode" : "";
+      if (!r.ok) { showSetup(r.error === "tablet"
+          ? "This tablet isn't set up yet. Open the Loyalty App Google Sheet, go to the Settings tab, and open the tablet setup link on this tablet."
+          : (r.message || "Can't reach the code right now. Trying again...")); timer = setTimeout(load, 15000); return; }
+      showSetup(""); $("status").textContent = HGB.PREVIEW ? "Preview mode" : "";
       period = (r.minutes || 10) * 60000; nextChange = r.nextChange;
       if (r.code !== current) {
         var first = !current; current = r.code;
@@ -184,8 +189,9 @@
         else HGB.driveBug(null, { onMid: function () { setDigits(r.code); } }).then(function (drove) { if (!drove) setDigits(r.code); });
       }
       timer = setTimeout(load, Math.max(2000, nextChange - Date.now() + 1500));
-    });
+    }).catch(function () { showSetup("Can't reach the code right now. Check the tablet's Wi-Fi. Trying again..."); timer = setTimeout(load, 15000); });
   }
+  function showSetup(msg) { $("setup").textContent = msg; $("setup").hidden = !msg; document.querySelector(".timer").style.visibility = msg ? "hidden" : ""; }
   function countdown() {
     var ms = Math.max(0, nextChange - Date.now()), m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60;
     $("left").textContent = nextChange ? (R ? "NEW CODE IN " : "New code in ") + m + ":" + ("0" + s).slice(-2) : "Loading code...";
