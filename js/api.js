@@ -5,7 +5,7 @@ var HGB = window.HGB || {};
 HGB.BUILD = "20261129-1";
 HGB.API_URL = "https://script.google.com/macros/s/AKfycbxhoB6rvipQVK1udYz1VHsZ8YmN2SAMG6EFILrb1tDANDZ-RAw9c9r6yUFurB_adlKcEA/exec";                       // Apps Script web-app URL goes here at launch
 HGB.PREVIEW = !HGB.API_URL;
-HGB.SITE_URL = "https://stevehartman32.github.io/hazel-grove-rewards/";   // what the tablet's QR code opens
+HGB.SITE_URL = "https://rewards.hazelgrovebrewing.com/";   // what the tablet's QR code opens
 
 // Default reward rules (the Rewards tab replaces these once the backend is live).
 HGB.DEFAULT_RULES = [

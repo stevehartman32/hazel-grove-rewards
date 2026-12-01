@@ -133,7 +133,7 @@ function setup() {
 }
 
 
-var SITE_URL = "https://stevehartman32.github.io/hazel-grove-rewards/";
+var SITE_URL = "https://rewards.hazelgrovebrewing.com/";
 var TABS = { members: "Members", checkins: "Check-ins", rewards: "Rewards", settings: "Settings" };
 var MEMBER_COLS = ["Phone", "First", "Last", "Email", "Birthday", "Visits", "Last Visit", "Last Check-in Day",
                    "Joined", "Bday Reward Year", "Hockey Day", "Legacy ID", "Notes"];
