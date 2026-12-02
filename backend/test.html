@@ -78,7 +78,7 @@ var UrlFetchApp = {
   fetch: function (url) {
     if (/\/merge-fields/.test(url)) return mcResp(200, { merge_fields: [
       { tag: "FNAME", name: "First Name", type: "text" }, { tag: "LNAME", name: "Last Name", type: "text" },
-      { tag: "VIS_TO_RWD", name: "Visits Until Next Reward", type: "number" }, { tag: "MMERGE5", name: "Number of Visits", type: "number" },
+      { tag: "VIS_TO_RWD", name: "Visits Until Next Reward", type: "number" }, { tag: "NEXTREWARD", name: "Next Reward", type: "text" }, { tag: "MMERGE5", name: "Number of Visits", type: "number" },
       { tag: "MMERGE6", name: "Last Rewards Visit", type: "date", options: { date_format: "MM/DD/YYYY" } },
       { tag: "BIRTHDAY", name: "Birthday", type: "birthday", options: { date_format: "MM/DD" } }] });
     if (/\/lists\?/.test(url)) return mcResp(200, { lists: [{ id: "abc123", name: "Hazel Grove", stats: { member_count: 900 } }] });
@@ -178,7 +178,8 @@ fetch("Code.gs?" + Date.now()).then(function (r) { return r.text(); }).then(func
     mailchimpSetup();
     var stg = book.getSheetByName("Settings").data, sv = function (n) { return (stg.filter(function (r) { return r[0] === n; })[0] || [])[1]; };
     check("mc setup: audience + fields matched", sv("Mailchimp audience ID") === "abc123" && sv("Mailchimp field: visits") === "MMERGE5" &&
-          sv("Mailchimp field: last visit") === "MMERGE6" && sv("Mailchimp field: birthday") === "BIRTHDAY", stg.slice(-4));
+          sv("Mailchimp field: last visit") === "MMERGE6" && sv("Mailchimp field: birthday") === "BIRTHDAY" &&
+          sv("Mailchimp field: next reward") === "NEXTREWARD" && sv("Mailchimp field: visits to next reward") === "VIS_TO_RWD", stg.slice(-6));
     check("mc setup: Members column added", book.getSheetByName("Members").data[0].indexOf("Mailchimp") >= 0);
     mailchimpSetup();
     check("mc setup safe to re-run", book.getSheetByName("Settings").data.filter(function (r) { return r[0] === "Mailchimp audience ID"; }).length === 1);
@@ -186,10 +187,11 @@ fetch("Code.gs?" + Date.now()).then(function (r) { return r.text(); }).then(func
     var sent = mcSent[mcSent.length - 1], body = sent && JSON.parse(sent.payload);
     check("mc: sign-up synced", r2.ok && sent.method === "put" && /us21\.api\.mailchimp\.com\/3\.0\/lists\/abc123\/members\/[0-9a-f]{32}$/.test(sent.url) &&
           body.email_address === "dee@example.com" && body.status_if_new === "subscribed" && !("status" in body) &&
-          body.merge_fields.FNAME === "Dee" && body.merge_fields.MMERGE5 === 0 && body.merge_fields.BIRTHDAY === "03/04", body);
+          body.merge_fields.FNAME === "Dee" && body.merge_fields.MMERGE5 === 0 && body.merge_fields.BIRTHDAY === "03/04" &&
+          body.merge_fields.NEXTREWARD === "Free HGB Draft Beer" && body.merge_fields.VIS_TO_RWD === 7, body);
     var n0 = mcSent.length, c4 = call("checkin", { phone: "4125554444", code: code.code }); body = JSON.parse(mcSent[mcSent.length - 1].payload);
     check("mc: check-in synced visits + last visit", c4.ok && mcSent.length === n0 + 1 && body.merge_fields.MMERGE5 === 1 &&
-          /^\d\d\/\d\d\/\d{4}$/.test(body.merge_fields.MMERGE6), body.merge_fields);
+          /^\d\d\/\d\d\/\d{4}$/.test(body.merge_fields.MMERGE6) && body.merge_fields.VIS_TO_RWD === 6, body.merge_fields);
     mcStatus = 400; call("checkin", { phone: "4125553333", code: "0000" });   // wrong code: nothing sent
     check("mc: failed check-in sends nothing", mcSent.length === n0 + 1);
     var g3 = call("newGame", { phone: "4125554444" }); call("checkin", { phone: "4125552222", code: code.code });

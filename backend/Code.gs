@@ -422,7 +422,8 @@ function readRules() {
    4. Optional: run mailchimpSyncAll once to push everyone already in the Sheet.
    ===================================================================== */
 var MC_SETTINGS = { list: "Mailchimp audience ID", visits: "Mailchimp field: visits", last: "Mailchimp field: last visit",
-                    bday: "Mailchimp field: birthday" };
+                    bday: "Mailchimp field: birthday", next: "Mailchimp field: next reward", toNext: "Mailchimp field: visits to next reward" };
+var MC_FIELDS = ["visits", "last", "bday", "next", "toNext"];
 var _mcQueue = [];
 
 function mailchimpSetup() {
@@ -446,16 +447,18 @@ function mailchimpSetup() {
   var fields = mf.body.merge_fields || [];
   console.log("Fields: " + fields.map(function (f) { return f.tag + " = '" + f.name + "' (" + f.type + (f.required ? ", required" : "") + ")"; }).join(" | "));
   function pick(type, re) { var f = fields.filter(function (x) { return x.type === type && re.test(x.name + " " + x.tag); })[0]; return f ? f.tag : ""; }
-  var guess = { visits: pick("number", /^visits|number of visits/i) || pick("number", /^(?!.*(until|next|to_?rwd)).*visit/i), last: pick("date", /visit|last/i), bday: pick("birthday", /./) };
-  ["visits", "last", "bday"].forEach(function (k) { if (!settingText(MC_SETTINGS[k])) setSettingText(st, MC_SETTINGS[k], guess[k]); });
+  var guess = { visits: pick("number", /^visits|number of visits/i) || pick("number", /^(?!.*(until|next|to_?rwd)).*visit/i), last: pick("date", /visit|last/i), bday: pick("birthday", /./),
+               next: pick("text", /next reward|nextreward/i), toNext: pick("number", /until|to_?rwd|to next/i) };
+  MC_FIELDS.forEach(function (k) { if (!settingText(MC_SETTINGS[k])) setSettingText(st, MC_SETTINGS[k], guess[k]); });
   var lastTag = settingText(MC_SETTINGS.last), lf = fields.filter(function (x) { return x.tag === lastTag; })[0];
   PropertiesService.getScriptProperties().setProperty("MC_DATEFMT", lf && lf.options && lf.options.date_format || "MM/DD/YYYY");
   var mem = tab(TABS.members);
   if (headers(mem).indexOf("Mailchimp") < 0)
     mem.getRange(1, mem.getLastColumn() + 1).setValue("Mailchimp").setFontWeight("bold").setBackground("#2E2B28").setFontColor("#D9DBB2");
-  var missing = ["visits", "last", "bday"].filter(function (k) { return !settingText(MC_SETTINGS[k]); });
+  var missing = MC_FIELDS.filter(function (k) { return !settingText(MC_SETTINGS[k]); });
   console.log("Mailchimp is connected to audience " + list + ". Visits -> " + (settingText(MC_SETTINGS.visits) || "(none)") +
-              ", last visit -> " + (settingText(MC_SETTINGS.last) || "(none)") + ", birthday -> " + (settingText(MC_SETTINGS.bday) || "(none)") + "." +
+              ", last visit -> " + (settingText(MC_SETTINGS.last) || "(none)") + ", birthday -> " + (settingText(MC_SETTINGS.bday) || "(none)") +
+              ", next reward -> " + (settingText(MC_SETTINGS.next) || "(none)") + ", visits to next reward -> " + (settingText(MC_SETTINGS.toNext) || "(none)") + "." +
               (missing.length ? " Couldn't match: " + missing.join(", ") + ". Type the field tag (from the Fields list above) into its Settings row." : ""));
 }
 
@@ -503,6 +506,12 @@ function mcRequest(m) {
   if (vf) merge[vf] = +m.Visits || 0;
   if (lf && m["Last Visit"] instanceof Date) merge[lf] = mcDate(m["Last Visit"]);
   if (bf && bdayText(m.Birthday)) merge[bf] = bdayText(m.Birthday);
+  var nf = settingText(MC_SETTINGS.next), tf = settingText(MC_SETTINGS.toNext);
+  if (nf || tf) {                                                     // the next visit-based reward from the Rewards tab
+    var up = HGBRules.upcoming(readRules(), +m.Visits || 0, 1)[0];
+    if (nf) merge[nf] = up ? up.rewards.join(" + ") : "";
+    if (tf && up) merge[tf] = up.inVisits;
+  }
   return { url: mcBase(key) + "/lists/" + settingText(MC_SETTINGS.list) + "/members/" + md5(email), method: "put",
            contentType: "application/json", muteHttpExceptions: true,
            headers: { Authorization: "Basic " + Utilities.base64Encode("hgb:" + key) },
