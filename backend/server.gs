@@ -446,7 +446,7 @@ function mailchimpSetup() {
   var fields = mf.body.merge_fields || [];
   console.log("Fields: " + fields.map(function (f) { return f.tag + " = '" + f.name + "' (" + f.type + (f.required ? ", required" : "") + ")"; }).join(" | "));
   function pick(type, re) { var f = fields.filter(function (x) { return x.type === type && re.test(x.name + " " + x.tag); })[0]; return f ? f.tag : ""; }
-  var guess = { visits: pick("number", /visit/i) || pick("text", /visit/i), last: pick("date", /visit|last/i), bday: pick("birthday", /./) };
+  var guess = { visits: pick("number", /^visits|number of visits/i) || pick("number", /^(?!.*(until|next|to_?rwd)).*visit/i), last: pick("date", /visit|last/i), bday: pick("birthday", /./) };
   ["visits", "last", "bday"].forEach(function (k) { if (!settingText(MC_SETTINGS[k])) setSettingText(st, MC_SETTINGS[k], guess[k]); });
   var lastTag = settingText(MC_SETTINGS.last), lf = fields.filter(function (x) { return x.tag === lastTag; })[0];
   PropertiesService.getScriptProperties().setProperty("MC_DATEFMT", lf && lf.options && lf.options.date_format || "MM/DD/YYYY");

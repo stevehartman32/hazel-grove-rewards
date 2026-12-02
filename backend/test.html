@@ -78,7 +78,7 @@ var UrlFetchApp = {
   fetch: function (url) {
     if (/\/merge-fields/.test(url)) return mcResp(200, { merge_fields: [
       { tag: "FNAME", name: "First Name", type: "text" }, { tag: "LNAME", name: "Last Name", type: "text" },
-      { tag: "MMERGE5", name: "Number of Visits", type: "number" },
+      { tag: "VIS_TO_RWD", name: "Visits Until Next Reward", type: "number" }, { tag: "MMERGE5", name: "Number of Visits", type: "number" },
       { tag: "MMERGE6", name: "Last Rewards Visit", type: "date", options: { date_format: "MM/DD/YYYY" } },
       { tag: "BIRTHDAY", name: "Birthday", type: "birthday", options: { date_format: "MM/DD" } }] });
     if (/\/lists\?/.test(url)) return mcResp(200, { lists: [{ id: "abc123", name: "Hazel Grove", stats: { member_count: 900 } }] });
