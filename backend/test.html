@@ -141,6 +141,17 @@ fetch("Code.gs?" + Date.now()).then(function (r) { return r.text(); }).then(func
     var ann = call("lookup", { phone: "4125551111" }).member;
     check("Ann still 7 visits", ann.visits === 7, ann);
     check("check-in log rows", book.getSheetByName("Check-ins").getLastRow() === 5, book.getSheetByName("Check-ins").data.map(function (r) { return r[4]; }));
+    // feedback
+    book.sheets = book.sheets.filter(function (s) { return s.name !== "Feedback"; });   // as if the tab was never made by setup
+    check("feedback: empty rejected", call("feedback", { text: " " }).error === "empty");
+    check("feedback: member", call("feedback", { phone: "4125551111", name: "Not Ann", page: "checkin", text: "Love it!\nMore stouts please" }).ok);
+    check("feedback: anonymous", call("feedback", { text: "=HYPERLINK(\"x\")", page: "index" }).ok);
+    var fb = book.getSheetByName("Feedback");
+    check("feedback tab made on first use", !!fb && fb.data[0].join() === "Date,User,Phone,Page,Feedback", fb && fb.data[0]);
+    check("feedback row uses member's real name", fb.data[1][1] === "Ann A" && fb.data[1][2] === "4125551111" && fb.data[1][4] === "Love it!\nMore stouts please", fb.data[1]);
+    check("feedback: formula text kept as text", fb.data[2][1] === "Anonymous" && fb.data[2][4] === "'=HYPERLINK(\"x\")", fb.data[2]);
+    for (var i = 0; i < 5; i++) call("feedback", { text: "spam " + i });
+    check("feedback: rate limited", call("feedback", { text: "one more" }).error === "slow");
     check("bad JSON handled", JSON.parse(doPost({ postData: { contents: "{bad" } }).s).error === "server");
   } catch (e) { log.push("ERROR " + e.stack); fails++; }
   document.getElementById("out").textContent = (fails ? fails + " FAILED" : "ALL PASSED") + "\n\n" + log.join("\n");

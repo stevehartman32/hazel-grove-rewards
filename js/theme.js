@@ -8,5 +8,5 @@
   if (t !== "brand") t = "retro";
   document.documentElement.setAttribute("data-theme", t);
   window.HGB_THEME = t;
-  if (!window.HGB_OWN_CSS) document.write('<link rel="stylesheet" href="css/' + t + '.css?v=20261201-1">');   // the tablet page styles itself
+  if (!window.HGB_OWN_CSS) document.write('<link rel="stylesheet" href="css/' + t + '.css?v=20261202-1">');   // the tablet page styles itself
 })();

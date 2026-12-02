@@ -17,6 +17,7 @@
      Check-ins  one row per visit (append-only log)
      Rewards    the reward rules you edit
      Settings   a few knobs you can change
+     Feedback   notes people send from the "Enter feedback" link (made on first use)
    Secrets (check-in code secret, tablet key) live in Script Properties,
    never in the Sheet or the website.
 
@@ -113,6 +114,8 @@ function setup() {
     "before the birthday until the reward window opens; {start} and {end} fill in the dates. {first} = the member's first name.").setWrap(true);
   rw.setColumnWidth(7, 380);
 
+  makeTab(TABS.feedback, FEEDBACK_COLS, [150, 160, 110, 110, 520]);
+
   // Settings
   var st = makeTab(TABS.settings, ["Setting", "Value"], [300, 520]);
   if (st.getLastRow() === 1) {
@@ -134,7 +137,8 @@ function setup() {
 
 
 var SITE_URL = "https://rewards.hazelgrovebrewing.com/";
-var TABS = { members: "Members", checkins: "Check-ins", rewards: "Rewards", settings: "Settings" };
+var TABS = { members: "Members", checkins: "Check-ins", rewards: "Rewards", settings: "Settings", feedback: "Feedback" };
+var FEEDBACK_COLS = ["Date", "User", "Phone", "Page", "Feedback"];
 var MEMBER_COLS = ["Phone", "First", "Last", "Email", "Birthday", "Visits", "Last Visit", "Last Check-in Day",
                    "Joined", "Bday Reward Year", "Hockey Day", "Legacy ID", "Notes"];
 var CHECKIN_COLS = ["Time", "Phone", "Name", "Visit #", "Type", "Rewards"];
@@ -161,6 +165,22 @@ function doGet() {
 
 var API = {
   rules: function () { return { ok: true, rules: readRules() }; },
+
+  /* "Enter feedback" from any page. The name comes from the Members tab when the
+     phone is known (so nobody can sign someone else's name), else what they typed. */
+  feedback: function (f) {
+    var text = String(f.text == null ? "" : f.text).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f]/g, "").trim().slice(0, 2000);
+    if (text.length < 2) return { ok: false, error: "empty", message: "Type a little something first. We're all ears!" };
+    var phone = cleanPhone(f.phone), cache = CacheService.getScriptCache(), key = "fb:" + (phone || "anon"), n = +(cache.get(key) || 0);
+    if (n >= 5 || +(cache.get("fb:all") || 0) >= 100) return { ok: false, error: "slow", message: "Thanks for all the notes! Give it a few minutes before sending more." };
+    cache.put(key, String(n + 1), 600); cache.put("fb:all", String(+(cache.get("fb:all") || 0) + 1), 3600);
+    var m = phone ? findMember(phone) : null;
+    var user = m ? (m.First + " " + m.Last).trim() : (clean(f.name, 60) || "Anonymous");
+    return withLock(function () {
+      appendObj(feedbackTab(), { "Date": new Date(), "User": user, "Phone": m ? m.Phone : "", "Page": clean(f.page, 40), "Feedback": text });
+      return { ok: true };
+    });
+  },
 
   /* the tablet's code; only a tablet holding the key gets it */
   code: function (f) {
@@ -313,7 +333,17 @@ function dayKey() {
 function headers(sh) { return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String); }
 function appendObj(sh, obj) {
   var h = headers(sh);
-  sh.appendRow(h.map(function (k) { return obj[k] === undefined ? "" : obj[k]; }));
+  sh.appendRow(h.map(function (k) { return obj[k] === undefined ? "" : asText(obj[k]); }));
+}
+// Typed text starting with = + - @ would turn into a formula in the Sheet; a leading ' keeps it plain text.
+function asText(v) { return typeof v === "string" && /^[=+\-@]/.test(v) ? "'" + v : v; }
+function feedbackTab() {
+  var sh = tab(TABS.feedback);
+  if (sh) return sh;
+  sh = ss().insertSheet(TABS.feedback);
+  sh.getRange(1, 1, 1, FEEDBACK_COLS.length).setValues([FEEDBACK_COLS]).setFontWeight("bold").setBackground("#2E2B28").setFontColor("#D9DBB2");
+  sh.setFrozenRows(1); sh.setColumnWidth(5, 520);
+  return sh;
 }
 // Members are found by phone with a TextFinder on the Phone column. If a phone
 // appears more than once (old duplicates), the entry with the latest visit wins.
@@ -466,3 +496,4 @@ var HGBRules = (function () {
 
   return { evaluate: evaluate, upcoming: upcoming, cycle: cycle, nearestBirthday: nearestBirthday, fill: fill };
 })();
+if (typeof module !== "undefined") module.exports = HGBRules;

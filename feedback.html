@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2E2B28">
+<title>Feedback · Hazel Grover Rewards</title>
+<link rel="icon" href="assets/monogram-green.svg">
+<script src="js/theme.js?v=20261202-1"></script>
+</head>
+<body>
+<header class="top">
+  <img class="logo brand-only" src="assets/stacked-pgh-sage.svg" alt="Hazel Grove Brewing">
+  <img class="logo retro-only" src="assets/px-mono-sage.png" alt="Hazel Grove Brewing">
+  <h1 data-retro="Feedback">Tell us what you think</h1>
+  <div class="rule"></div>
+</header>
+
+<main>
+  <form class="panel" id="form" novalidate>
+    <a class="back" href="index.html" id="back" data-retro="Back">&larr; Back</a>
+    <h2 data-retro="Enter feedback">Enter feedback</h2>
+    <p class="lead">Ideas, bugs, a beer you miss, a high score you're proud of. It all goes straight to the Hazel Grove crew.</p>
+
+    <div class="field">
+      <label for="text">Your feedback</label>
+      <textarea id="text" maxlength="2000" placeholder="What's on your mind?"></textarea>
+      <small id="count">2000 characters left</small>
+    </div>
+    <div class="field hidden" id="nameField">
+      <label for="name">Your name (optional)</label>
+      <input id="name" autocomplete="name" maxlength="60">
+    </div>
+    <p class="fine hidden" id="who" style="text-align:left;margin-top:0"></p>
+
+    <div class="error" id="err"></div>
+    <div class="actions"><button class="btn" id="go" type="submit" data-retro="Send">Send feedback</button></div>
+  </form>
+
+  <section class="panel hidden" id="thanks">
+    <h2 data-retro="Message received">Thanks!</h2>
+    <p class="lead">Got it. Thanks for helping us make Hazel Grove better.</p>
+    <div class="actions"><a class="btn" href="index.html" id="done" data-retro="Continue">Done</a></div>
+  </section>
+  <p class="foot">&copy; <span id="yr"></span> Hazel Grove Brewing &middot; Pittsburgh, PA</p>
+</main>
+
+<script src="js/rules.js?v=20261202-1"></script>
+<script src="js/api.js?v=20261202-1"></script>
+<script src="js/fx.js?v=20261202-1"></script>
+<script>
+  HGB.tapEgg(document.querySelectorAll(".logo"));
+  HGB.previewFlag();
+  var $ = function (id) { return document.getElementById(id); };
+  $("yr").textContent = new Date().getFullYear();
+
+  // which page they came from (logged with the feedback), and where Back/Done go
+  var from = "";
+  try {
+    var ref = new URL(document.referrer);
+    if (ref.origin === location.origin && !/feedback\.html$/.test(ref.pathname)) {
+      from = (ref.pathname.split("/").pop() || "index.html").replace(/\.html$/, "");
+      $("back").href = $("done").href = ref.pathname.split("/").pop() || "index.html";
+    }
+  } catch (e) {}
+
+  var me = HGB.me();
+  if (me) {
+    $("who").innerHTML = "Sending as <b>" + HGB.esc(me.first) + "</b>. Not you? " +
+      '<button class="link" type="button" id="anon">Send without your name</button>.';
+    $("who").classList.remove("hidden");
+    $("anon").onclick = function (e) {
+      e.preventDefault(); me = null;
+      $("who").classList.add("hidden"); $("nameField").classList.remove("hidden");
+    };
+  } else {
+    $("nameField").classList.remove("hidden");
+  }
+
+  $("text").addEventListener("input", function () {
+    var left = 2000 - $("text").value.length;
+    $("count").textContent = left + (left === 1 ? " character left" : " characters left");
+  });
+
+  var goLabel = $("go").textContent;
+  $("form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    $("err").classList.remove("show");
+    var text = $("text").value.trim();
+    if (text.length < 2) { $("err").textContent = "Type a little something first. We're all ears!"; $("err").classList.add("show"); $("text").focus(); return; }
+    $("go").disabled = true; $("go").textContent = HGB.RETRO ? "SENDING..." : "Sending...";
+    HGB.call("feedback", { text: text, phone: me ? me.phone : "", name: me ? "" : $("name").value.trim(), page: from }).then(function (r) {
+      $("go").disabled = false; $("go").textContent = goLabel;
+      if (!r.ok) { $("err").textContent = r.message || "Something went wrong. Please try again."; $("err").classList.add("show"); return; }
+      $("form").classList.add("hidden"); $("thanks").classList.remove("hidden");
+      HGB.retroText($("thanks")); scrollTo(0, 0);
+    });
+  });
+</script>
+</body>
+</html>

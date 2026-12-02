@@ -112,6 +112,13 @@ HGB.mock = (function () {
       save(d);
       return { ok: true, member: { phone: phone, first: f.first, visits: 0 } };
     },
+    feedback: function (f) {
+      if (!f.text || String(f.text).trim().length < 2) return { ok: false, error: "empty", message: "Type a little something first. We're all ears!" };
+      var list = JSON.parse(localStorage.getItem("hgb.mockFeedback") || "[]");
+      list.push({ date: new Date().toISOString(), phone: f.phone || "", name: f.name || "", page: f.page || "", text: f.text });
+      localStorage.setItem("hgb.mockFeedback", JSON.stringify(list));
+      return { ok: true };
+    },
     lookup: function (f) {
       var m = db()[HGB.digits(f.phone)];
       return m ? { ok: true, member: { phone: m.phone, first: m.first, visits: m.visits } }
