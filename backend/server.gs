@@ -18,6 +18,9 @@
      Rewards    the reward rules you edit
      Settings   a few knobs you can change
      Feedback   notes people send from the "Enter feedback" link (made on first use)
+   Mailchimp: new sign-ups and every visit are copied to your Mailchimp audience
+   (email, name, visits, last visit, birthday). One-time setup: put your API key in
+   Project Settings > Script properties as MAILCHIMP_KEY, then run mailchimpSetup.
    Secrets (check-in code secret, tablet key) live in Script Properties,
    never in the Sheet or the website.
 
@@ -153,6 +156,7 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents || "{}");
     var fn = API[req.action];
     out = fn ? fn(req.data || {}) : { ok: false, error: "action", message: "Unknown request." };
+    mcFlush();                                                         // Mailchimp after the work is done; never blocks it
   } catch (err) {
     console.error(err && err.stack || err);
     out = { ok: false, error: "server", message: "Something went sideways on our end. Please try again in a moment." };
@@ -201,6 +205,7 @@ var API = {
       row.Phone = phone; row.First = first; row.Last = last; row.Email = email; row.Birthday = bday;
       row.Visits = 0; row.Joined = new Date();
       appendObj(sh, row);
+      mcQueue(row);
       return { ok: true, member: { phone: phone, first: first, visits: 0 } };
     });
   },
@@ -289,6 +294,7 @@ function addVisit(m, rules, type, extra) {
   var ev = HGBRules.evaluate(rules, m.Visits, memberForRules(m));
   if (ev.bdayClaimYear) m["Bday Reward Year"] = ev.bdayClaimYear;
   writeMember(m);
+  mcQueue(m);
   appendObj(tab(TABS.checkins), { "Time": new Date(), "Phone": m.Phone, "Name": m.First + " " + m.Last, "Visit #": m.Visits, "Type": type,
                                   "Rewards": ev.rewards.map(function (r) { return r.reward; }).join(", ") });
   return Object.assign({ ok: true, member: pub(m), visit: m.Visits, rewards: ev.rewards, messages: ev.messages,
@@ -396,4 +402,131 @@ function readRules() {
     })
     .filter(function (r) { return r.type; });
   return _rules;
+}
+
+
+/* =====================================================================
+   MAILCHIMP SYNC
+   Every sign-up and visit is copied to your Mailchimp audience: email,
+   first/last name, visit count, last visit date and birthday. People who
+   unsubscribed stay unsubscribed (the app only sets "subscribed" for
+   brand-new contacts). A failed sync never stops a check-in; it's noted in
+   the Members "Mailchimp" column instead.
+
+   SETUP (once):
+   1. Mailchimp: Profile > Extras > API keys > Create A Key. Copy it.
+   2. Here: Project Settings (gear icon) > Script Properties > Add script
+      property. Property: MAILCHIMP_KEY   Value: the key. Save.
+   3. Pick mailchimpSetup in the function list and click Run. It finds your
+      audience and fields and fills in the Mailchimp rows on the Settings tab.
+   4. Optional: run mailchimpSyncAll once to push everyone already in the Sheet.
+   ===================================================================== */
+var MC_SETTINGS = { list: "Mailchimp audience ID", visits: "Mailchimp field: visits", last: "Mailchimp field: last visit",
+                    bday: "Mailchimp field: birthday" };
+var _mcQueue = [];
+
+function mailchimpSetup() {
+  var key = prop("MAILCHIMP_KEY");
+  if (!key || key.indexOf("-") < 0) { console.log("No Mailchimp key yet. Add MAILCHIMP_KEY under Project Settings > Script Properties, then run this again."); return; }
+  var st = tab(TABS.settings), list = settingText(MC_SETTINGS.list);
+  var lists = mcApi("get", "/lists?count=50&fields=lists.id,lists.name,lists.stats.member_count");
+  if (lists.code !== 200) { console.log("Mailchimp said no (" + lists.code + "): " + (lists.body.detail || "") + " Check the key."); return; }
+  lists = lists.body.lists || [];
+  console.log("Audiences: " + lists.map(function (l) { return l.name + " = " + l.id + " (" + l.stats.member_count + " contacts)"; }).join(" | "));
+  if (!list) {
+    if (lists.length !== 1) {
+      setSettingText(st, MC_SETTINGS.list, "");
+      console.log("You have " + lists.length + " audiences. Paste the right ID into the Settings tab row '" + MC_SETTINGS.list + "' and run this again.");
+      return;
+    }
+    list = lists[0].id; setSettingText(st, MC_SETTINGS.list, list);
+  }
+  var mf = mcApi("get", "/lists/" + list + "/merge-fields?count=100&fields=merge_fields.tag,merge_fields.name,merge_fields.type,merge_fields.options,merge_fields.required");
+  if (mf.code !== 200) { console.log("Couldn't read fields for audience " + list + " (" + mf.code + "): " + (mf.body.detail || "")); return; }
+  var fields = mf.body.merge_fields || [];
+  console.log("Fields: " + fields.map(function (f) { return f.tag + " = '" + f.name + "' (" + f.type + (f.required ? ", required" : "") + ")"; }).join(" | "));
+  function pick(type, re) { var f = fields.filter(function (x) { return x.type === type && re.test(x.name + " " + x.tag); })[0]; return f ? f.tag : ""; }
+  var guess = { visits: pick("number", /visit/i) || pick("text", /visit/i), last: pick("date", /visit|last/i), bday: pick("birthday", /./) };
+  ["visits", "last", "bday"].forEach(function (k) { if (!settingText(MC_SETTINGS[k])) setSettingText(st, MC_SETTINGS[k], guess[k]); });
+  var lastTag = settingText(MC_SETTINGS.last), lf = fields.filter(function (x) { return x.tag === lastTag; })[0];
+  PropertiesService.getScriptProperties().setProperty("MC_DATEFMT", lf && lf.options && lf.options.date_format || "MM/DD/YYYY");
+  var mem = tab(TABS.members);
+  if (headers(mem).indexOf("Mailchimp") < 0)
+    mem.getRange(1, mem.getLastColumn() + 1).setValue("Mailchimp").setFontWeight("bold").setBackground("#2E2B28").setFontColor("#D9DBB2");
+  var missing = ["visits", "last", "bday"].filter(function (k) { return !settingText(MC_SETTINGS[k]); });
+  console.log("Mailchimp is connected to audience " + list + ". Visits -> " + (settingText(MC_SETTINGS.visits) || "(none)") +
+              ", last visit -> " + (settingText(MC_SETTINGS.last) || "(none)") + ", birthday -> " + (settingText(MC_SETTINGS.bday) || "(none)") + "." +
+              (missing.length ? " Couldn't match: " + missing.join(", ") + ". Type the field tag (from the Fields list above) into its Settings row." : ""));
+}
+
+// Push every member once (the newest entry wins when two members share an email).
+function mailchimpSyncAll() {
+  if (!mcReady()) { console.log("Run mailchimpSetup first."); return; }
+  var sh = tab(TABS.members), h = headers(sh), rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, h.length).getValues() : [];
+  var byEmail = {};
+  rows.forEach(function (r) {
+    var m = {}; h.forEach(function (k, i) { m[k] = r[i]; });
+    var e = String(m.Email || "").trim().toLowerCase();
+    if (e.indexOf("@") < 1) return;
+    var t = m["Last Visit"] instanceof Date ? m["Last Visit"].getTime() : 0;
+    if (!byEmail[e] || t >= byEmail[e].t) byEmail[e] = { m: m, t: t };
+  });
+  var all = Object.keys(byEmail).map(function (e) { return byEmail[e].m; }), ok = 0, bad = [];
+  for (var i = 0; i < all.length; i += 50) {
+    var chunk = all.slice(i, i + 50), res = UrlFetchApp.fetchAll(chunk.map(mcRequest));
+    res.forEach(function (r, j) { if (r.getResponseCode() === 200) ok++; else bad.push(chunk[j].Email + ": " + mcErr(r)); });
+  }
+  console.log("Mailchimp sync: " + ok + " of " + all.length + " contacts updated." + (bad.length ? " Problems (" + bad.length + "): " + bad.slice(0, 15).join(" | ") : ""));
+}
+
+function mcReady() { return !!(prop("MAILCHIMP_KEY") && settingText(MC_SETTINGS.list)); }
+function mcQueue(m) { if (m && String(m.Email || "").indexOf("@") > 0) _mcQueue.push(m); }
+function mcFlush() {
+  var q = _mcQueue; _mcQueue = [];
+  if (!q.length) return;
+  try {
+    if (!mcReady()) return;
+    var res = UrlFetchApp.fetchAll(q.map(mcRequest));
+    res.forEach(function (r, i) {
+      var m = q[i], ok = r.getResponseCode() === 200, had = String(m.Mailchimp || "");
+      if (ok && !had) return;                                          // the usual case: nothing to write
+      var row = m._row || (findMember(String(m.Phone)) || {})._row, col = headers(tab(TABS.members)).indexOf("Mailchimp") + 1;
+      if (row && col) tab(TABS.members).getRange(row, col).setValue(ok ? "" : "Error " + Utilities.formatDate(new Date(), tz(), "M/d") + ": " + mcErr(r));
+    });
+  } catch (err) { console.error("Mailchimp sync failed: " + (err && err.message || err)); }
+}
+function mcRequest(m) {
+  var key = prop("MAILCHIMP_KEY"), email = String(m.Email).trim().toLowerCase(), merge = {};
+  if (m.First) merge.FNAME = String(m.First);
+  if (m.Last) merge.LNAME = String(m.Last);
+  var vf = settingText(MC_SETTINGS.visits), lf = settingText(MC_SETTINGS.last), bf = settingText(MC_SETTINGS.bday);
+  if (vf) merge[vf] = +m.Visits || 0;
+  if (lf && m["Last Visit"] instanceof Date) merge[lf] = mcDate(m["Last Visit"]);
+  if (bf && bdayText(m.Birthday)) merge[bf] = bdayText(m.Birthday);
+  return { url: mcBase(key) + "/lists/" + settingText(MC_SETTINGS.list) + "/members/" + md5(email), method: "put",
+           contentType: "application/json", muteHttpExceptions: true,
+           headers: { Authorization: "Basic " + Utilities.base64Encode("hgb:" + key) },
+           payload: JSON.stringify({ email_address: email, status_if_new: "subscribed", merge_fields: merge }) };
+}
+function mcApi(method, path) {
+  var key = prop("MAILCHIMP_KEY"), r = UrlFetchApp.fetch(mcBase(key) + path, { method: method, muteHttpExceptions: true,
+    headers: { Authorization: "Basic " + Utilities.base64Encode("hgb:" + key) } });
+  var body = {}; try { body = JSON.parse(r.getContentText()); } catch (e) {}
+  return { code: r.getResponseCode(), body: body };
+}
+function mcBase(key) { return "https://" + String(key).split("-").pop() + ".api.mailchimp.com/3.0"; }
+function mcErr(r) { try { var b = JSON.parse(r.getContentText()); return (b.title || "") + (b.detail ? ": " + b.detail : ""); } catch (e) { return "HTTP " + r.getResponseCode(); } }
+function mcDate(d) { return Utilities.formatDate(d, tz(), (prop("MC_DATEFMT") || "MM/DD/YYYY").replace("YYYY", "yyyy").replace("DD", "dd")); }
+function md5(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s, Utilities.Charset.UTF_8)
+    .map(function (b) { return ("0" + (b & 255).toString(16)).slice(-2); }).join("");
+}
+function settingText(name) {
+  var sh = tab(TABS.settings); if (!sh || sh.getLastRow() < 2) return "";
+  var r = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().filter(function (x) { return String(x[0]).trim() === name; })[0];
+  return r ? String(r[1]).trim() : "";
+}
+function setSettingText(sh, name, value) {
+  var col = sh.getRange(1, 1, sh.getLastRow(), 1).getValues().map(function (r) { return String(r[0]).trim(); }), i = col.indexOf(name);
+  if (i < 0) sh.appendRow([name, value]); else sh.getRange(i + 1, 2).setValue(value);
 }

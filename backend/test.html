@@ -63,9 +63,28 @@ var Utilities = {
   formatDate: function (d, tz, fmt) {
     var p = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d), o = {};
     p.forEach(function (x) { o[x.type] = x.value; });
-    return fmt === "MM/dd" ? o.month + "/" + o.day : o.year + "-" + o.month + "-" + o.day;
+    return fmt.replace("yyyy", o.year).replace("MM", o.month).replace("dd", o.day).replace(/\bM\b/, +o.month).replace(/\bd\b/, +o.day);
   },
+  DigestAlgorithm: { MD5: "md5" }, Charset: { UTF_8: "utf8" },
+  computeDigest: function (alg, s) { var out = [], h = 7; for (var i = 0; i < 16; i++) { for (var j = 0; j < s.length; j++) h = (h * 31 + s.charCodeAt(j) + i) | 0; out.push(((h >>> 0) & 255) - 128); } return out; },
+  base64Encode: function (s) { return btoa(s); },
   computeHmacSha256Signature: function (msg, key) { var h = 2166136261, s = key + "|" + msg, out = []; for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); for (var j = 0; j < 32; j++) { h = Math.imul(h ^ j, 16777619); out.push(((h >>> 0) & 255) - 128); } return out; }
+};
+
+/* ---------- fake Mailchimp ---------- */
+var mcSent = [], mcStatus = 200;
+function mcResp(code, obj) { return { getResponseCode: function () { return code; }, getContentText: function () { return JSON.stringify(obj); } }; }
+var UrlFetchApp = {
+  fetch: function (url) {
+    if (/\/merge-fields/.test(url)) return mcResp(200, { merge_fields: [
+      { tag: "FNAME", name: "First Name", type: "text" }, { tag: "LNAME", name: "Last Name", type: "text" },
+      { tag: "MMERGE5", name: "Number of Visits", type: "number" },
+      { tag: "MMERGE6", name: "Last Rewards Visit", type: "date", options: { date_format: "MM/DD/YYYY" } },
+      { tag: "BIRTHDAY", name: "Birthday", type: "birthday", options: { date_format: "MM/DD" } }] });
+    if (/\/lists\?/.test(url)) return mcResp(200, { lists: [{ id: "abc123", name: "Hazel Grove", stats: { member_count: 900 } }] });
+    return mcResp(404, {});
+  },
+  fetchAll: function (reqs) { return reqs.map(function (r) { mcSent.push(r); return mcResp(mcStatus, mcStatus === 200 ? {} : { title: "Invalid Resource", detail: "Bad email" }); }); }
 };
 
 /* ---------- old "users" tab, like the Replit import ---------- */
@@ -152,6 +171,35 @@ fetch("Code.gs?" + Date.now()).then(function (r) { return r.text(); }).then(func
     check("feedback: formula text kept as text", fb.data[2][1] === "Anonymous" && fb.data[2][4] === "'=HYPERLINK(\"x\")", fb.data[2]);
     for (var i = 0; i < 5; i++) call("feedback", { text: "spam " + i });
     check("feedback: rate limited", call("feedback", { text: "one more" }).error === "slow");
+    // mailchimp
+    check("mailchimp off until set up: no calls", mcSent.length === 0);
+    mailchimpSetup();                                                   // no key yet: just a log line
+    props.MAILCHIMP_KEY = "secretkey-us21";
+    mailchimpSetup();
+    var stg = book.getSheetByName("Settings").data, sv = function (n) { return (stg.filter(function (r) { return r[0] === n; })[0] || [])[1]; };
+    check("mc setup: audience + fields matched", sv("Mailchimp audience ID") === "abc123" && sv("Mailchimp field: visits") === "MMERGE5" &&
+          sv("Mailchimp field: last visit") === "MMERGE6" && sv("Mailchimp field: birthday") === "BIRTHDAY", stg.slice(-4));
+    check("mc setup: Members column added", book.getSheetByName("Members").data[0].indexOf("Mailchimp") >= 0);
+    mailchimpSetup();
+    check("mc setup safe to re-run", book.getSheetByName("Settings").data.filter(function (r) { return r[0] === "Mailchimp audience ID"; }).length === 1);
+    var r2 = call("register", { phone: "4125554444", first: "Dee", last: "D", email: "Dee@Example.com", bday: "03/04" });
+    var sent = mcSent[mcSent.length - 1], body = sent && JSON.parse(sent.payload);
+    check("mc: sign-up synced", r2.ok && sent.method === "put" && /us21\.api\.mailchimp\.com\/3\.0\/lists\/abc123\/members\/[0-9a-f]{32}$/.test(sent.url) &&
+          body.email_address === "dee@example.com" && body.status_if_new === "subscribed" && !("status" in body) &&
+          body.merge_fields.FNAME === "Dee" && body.merge_fields.MMERGE5 === 0 && body.merge_fields.BIRTHDAY === "03/04", body);
+    var n0 = mcSent.length, c4 = call("checkin", { phone: "4125554444", code: code.code }); body = JSON.parse(mcSent[mcSent.length - 1].payload);
+    check("mc: check-in synced visits + last visit", c4.ok && mcSent.length === n0 + 1 && body.merge_fields.MMERGE5 === 1 &&
+          /^\d\d\/\d\d\/\d{4}$/.test(body.merge_fields.MMERGE6), body.merge_fields);
+    mcStatus = 400; call("checkin", { phone: "4125553333", code: "0000" });   // wrong code: nothing sent
+    check("mc: failed check-in sends nothing", mcSent.length === n0 + 1);
+    var g3 = call("newGame", { phone: "4125554444" }); call("checkin", { phone: "4125552222", code: code.code });
+    var mh = book.getSheetByName("Members"), mcol = mh.data[0].indexOf("Mailchimp"), deeRow = mh.data.filter(function (r) { return r[0] === "4125554444"; })[0];
+    call("joinGame", { token: g3.token, phone: "4125552222" }); var gr = call("gameResult", { token: g3.token, phone: "4125554444", winner: 1 });
+    check("mc: sync error noted, game still counted", gr.ok && gr.counted && /^Error .*Bad email/.test(deeRow[mcol]), deeRow[mcol]);
+    mcStatus = 200;
+    var before = mcSent.length; mailchimpSyncAll();
+    var emails = mcSent.slice(before).map(function (r) { return JSON.parse(r.payload).email_address; });
+    check("mc: sync all, one per email", emails.length === new Set(emails).size && emails.indexOf("ann@example.com") >= 0 && emails.indexOf("dee@example.com") >= 0, emails);
     check("bad JSON handled", JSON.parse(doPost({ postData: { contents: "{bad" } }).s).error === "server");
   } catch (e) { log.push("ERROR " + e.stack); fails++; }
   document.getElementById("out").textContent = (fails ? fails + " FAILED" : "ALL PASSED") + "\n\n" + log.join("\n");
